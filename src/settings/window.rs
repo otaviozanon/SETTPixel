@@ -25,7 +25,7 @@ use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
 use windows::Win32::UI::Controls::MARGINS;
 use windows::Win32::UI::HiDpi::GetDpiForWindow;
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VK_ESCAPE};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
     CS_HREDRAW, CS_VREDRAW, KillTimer, SetTimer, WM_TIMER, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOMOVE, SWP_NOSIZE, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetClientRect,
@@ -33,7 +33,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SM_CXSMICON, SM_CYSMICON, RegisterClassExW, SW_RESTORE, SW_SHOWNORMAL,
     SWP_NOACTIVATE, SWP_NOZORDER, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, ShowWindow, WM_ACTIVATE, WM_CAPTURECHANGED,
     WM_CLOSE, WM_DPICHANGED, WM_GETMINMAXINFO, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WM_NCDESTROY,
-    WM_SIZE, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
+    WM_SIZE, WM_CHAR, WM_KEYDOWN, WM_KILLFOCUS, WNDCLASSEXW, WS_EX_NOREDIRECTIONBITMAP, WS_OVERLAPPEDWINDOW,
 };
 use windows::core::{BOOL, HSTRING, Interface, PCWSTR, Result, w};
 
@@ -50,6 +50,7 @@ use crate::log;
 use crate::render::device::RenderDevice;
 use crate::update::Status;
 use crate::ui::painter::{Align, Painter, TextCache, TextStyle, draw_on};
+use crate::ui::field::Field;
 use crate::ui::touch;
 
 const CLASS: PCWSTR = w!("SETTPixelSettings");
@@ -111,11 +112,16 @@ enum Hit {
     Unskip(String),
     OpenData,
     OpenConfig,
+    ExportConfig,
+    ImportConfig,
+    ResetConfig,
     Project,
     Support,
     CheckUpdate,
     InstallUpdate,
     TestSound,
+    Search,
+    ClearSearch,
     Cal(CalHit),
     Apps(AppsHit),
 }
@@ -166,6 +172,10 @@ struct View {
     size: (f32, f32),
     /// The switch flipped last: its table, key, the side it went to, and when.
     flip: Option<(&'static str, &'static str, bool, Instant)>,
+    /// The search box above the page; while it has text, rows matching it
+    /// from every page are shown instead of the current page's rows.
+    search: Field,
+    search_rows: Vec<Row>,
 }
 
 /// Opens the Settings window, or brings it forward if it is already open.
@@ -198,6 +208,7 @@ pub fn reread() {
     if let Some(w) = state(HWND(OPEN.get() as *mut _)) {
         w.view.cfg = read_config();
         sync_tab_rows(&mut w.view.pages, &w.view.cfg.panels);
+        w.view.sync_search();
         w.retitle();
         w.redraw();
     }
@@ -373,7 +384,21 @@ impl Win {
             content,
             surface,
             text: TextCache::default(),
-            view: View { pages: pages(), page: 0, cfg: read_config(), scroll: 0.0, drag: None, panel_drag: None, provider: 0, apps_said: None, ptr: Pointer::default(), size: (0.0, 0.0), flip: None },
+            view: View {
+                pages: pages(),
+                page: 0,
+                cfg: read_config(),
+                scroll: 0.0,
+                drag: None,
+                panel_drag: None,
+                provider: 0,
+                apps_said: None,
+                ptr: Pointer::default(),
+                size: (0.0, 0.0),
+                flip: None,
+                search: Field::default(),
+                search_rows: Vec::new(),
+            },
             hits: Vec::new(),
             finger: None,
             tracking: false,
@@ -398,6 +423,7 @@ impl Win {
                 // Pick up edits made in the file or the island meanwhile.
                 self.view.cfg = read_config();
                 sync_tab_rows(&mut self.view.pages, &self.view.cfg.panels);
+                self.view.sync_search();
                 self.redraw();
                 return None;
             }
@@ -499,6 +525,30 @@ impl Win {
             WM_CLOSE => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
+            WM_CHAR if self.view.search.active() => {
+                if let Some(c) = char::from_u32(wparam.0 as u32) {
+                    if c == '\r' {
+                        self.view.search.let_go();
+                    } else {
+                        self.view.search.type_char(c);
+                        self.view.sync_search();
+                    }
+                }
+                self.redraw();
+                return Some(LRESULT(0));
+            }
+            WM_KEYDOWN if self.view.search.active() && wparam.0 as u16 == VK_ESCAPE.0 => {
+                self.view.search.text.clear();
+                self.view.search.let_go();
+                self.view.sync_search();
+                self.redraw();
+                return Some(LRESULT(0));
+            }
+            WM_KILLFOCUS => {
+                self.view.search.let_go();
+                self.redraw();
+                return None;
+            }
             _ => return None,
         }
         Some(LRESULT(0))

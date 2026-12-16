@@ -577,3 +577,18 @@ TXT and Markdown work without Office	TXT e Markdown funcionam sem Office
 That document couldn't be read	Não foi possível ler esse documento
 That subtitle couldn't be read	Não foi possível ler essa legenda
 {} subtitles	{} legendas
+Couldn't export settings: {}	Não foi possível exportar as configurações: {}
+Couldn't import settings: {}	Não foi possível importar as configurações: {}
+Couldn't reset settings: {}	Não foi possível restaurar as configurações: {}
+Export SETTPixel settings	Exportar configurações do SETTPixel
+Export settings	Exportar configurações
+Import SETTPixel settings	Importar configurações do SETTPixel
+Import settings	Importar configurações
+No settings found	Nenhuma configuração encontrada
+Reset all settings to their defaults? Clipboard history, wallpapers and screenshots stay as they are.	Restaurar todas as configurações para o padrão? Histórico da área de transferência, papéis de parede e capturas de tela permanecem onde estão.
+Reset to defaults	Restaurar padrão
+Search settings	Buscar configurações
+Settings exported to {}	Configurações exportadas para {}
+Settings imported	Configurações importadas
+Settings matching what you typed	Configurações que correspondem ao que você digitou
+Settings restored to their defaults	Configurações restauradas para o padrão

@@ -22,6 +22,7 @@ fn chosen_key(options: &'static [(&'static str, &'static str)], key: Hotkey) -> 
     options.iter().find(|(v, _)| key.is(v)).map_or("", |(v, _)| v)
 }
 
+#[derive(Clone)]
 pub enum Control {
     Toggle { table: &'static str, key: &'static str, get: fn(&Config) -> bool },
     Choice { table: &'static str, key: &'static str, options: &'static [(&'static str, &'static str)], get: fn(&Config) -> &'static str },
@@ -52,6 +53,7 @@ pub enum Control {
     TestSound,
 }
 
+#[derive(Clone)]
 pub struct Row {
     pub label: &'static str,
     pub desc: &'static str,

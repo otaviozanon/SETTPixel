@@ -1,11 +1,61 @@
 //! Pointer input and config writes for the Settings window.
 
+use std::path::PathBuf;
+
+use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree};
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FileOpenDialog, FileSaveDialog, FOS_FILEMUSTEXIST, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PATHMUSTEXIST, IFileOpenDialog, IFileSaveDialog,
+    IShellItem, SIGDN_FILESYSPATH,
+};
+use windows::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONINFORMATION, MB_ICONQUESTION, MB_ICONWARNING, MB_OK, MB_YESNO, MessageBoxW};
+
 use super::*;
 
 pub(super) fn shell_open(path: &str) {
     unsafe {
         ShellExecuteW(None, w!("open"), &HSTRING::from(path), None, None, SW_SHOWNORMAL);
     }
+}
+
+fn path_of(item: IShellItem) -> Option<PathBuf> {
+    unsafe {
+        let p = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as *const _));
+        Some(PathBuf::from(path))
+    }
+}
+
+fn pick_open(hwnd: HWND) -> Option<PathBuf> {
+    unsafe {
+        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_PATHMUSTEXIST).ok()?;
+        dialog.SetTitle(&HSTRING::from(tr("Import SETTPixel settings"))).ok()?;
+        dialog
+            .SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("TOML settings (*.toml)"), pszSpec: w!("*.toml") }])
+            .ok()?;
+        dialog.Show(Some(hwnd)).ok()?;
+        path_of(dialog.GetResult().ok()?)
+    }
+}
+
+fn pick_save(hwnd: HWND) -> Option<PathBuf> {
+    unsafe {
+        let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+        let options = dialog.GetOptions().ok()?;
+        dialog.SetOptions(options | FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST).ok()?;
+        dialog.SetTitle(&HSTRING::from(tr("Export SETTPixel settings"))).ok()?;
+        dialog.SetDefaultExtension(&HSTRING::from("toml")).ok()?;
+        dialog.SetFileName(&HSTRING::from("SETTPixel-settings.toml")).ok()?;
+        dialog.Show(Some(hwnd)).ok()?;
+        path_of(dialog.GetResult().ok()?)
+    }
+}
+
+fn message(hwnd: HWND, text: &str, style: windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_STYLE) -> windows::Win32::UI::WindowsAndMessaging::MESSAGEBOX_RESULT {
+    unsafe { MessageBoxW(Some(hwnd), &HSTRING::from(text), &HSTRING::from(tr("SETTPixel Settings")), style) }
 }
 
 impl Win {
@@ -24,13 +74,20 @@ impl Win {
 
     pub(super) fn on_down(&mut self, (x, y): (f32, f32)) {
         let Some(hit) = self.hit_at((x, y)) else {
+            self.view.search.let_go();
             return;
         };
+        if !matches!(&hit, Hit::Search | Hit::ClearSearch) {
+            self.view.search.let_go();
+        }
         match hit {
             Hit::Nav(i) => {
+                self.view.search.text.clear();
+                self.view.search.let_go();
                 self.view.page = i;
                 self.view.scroll = 0.0;
                 self.view.apps_said = None;
+                self.view.sync_search();
                 if self.view.pages[i].rows.iter().any(|r| matches!(r.control, Control::AiAdd)) {
                     // What was installed since is found too.
                     apps::look_again();
@@ -71,11 +128,20 @@ impl Win {
             }
             Hit::OpenData => shell_open(&config::data_dir().to_string_lossy()),
             Hit::OpenConfig => shell_open(&config::config_path().to_string_lossy()),
+            Hit::ExportConfig => self.export_config(),
+            Hit::ImportConfig => self.import_config(),
+            Hit::ResetConfig => self.reset_config(),
             Hit::Project => shell_open(crate::update::PAGE),
             Hit::Support => shell_open(crate::update::SPONSOR),
             Hit::CheckUpdate => crate::update::check_now(),
             Hit::InstallUpdate => crate::update::ask_install(),
             Hit::TestSound => crate::sound::play_timer(self.view.cfg.widgets.timer_volume, &self.view.cfg.widgets.timer_sound),
+            Hit::Search => self.view.search.focus(self.hwnd),
+            Hit::ClearSearch => {
+                self.view.search.text.clear();
+                self.view.search.focus(self.hwnd);
+                self.view.sync_search();
+            }
             Hit::Slider(i, track) => {
                 unsafe {
                     SetCapture(self.hwnd);
@@ -88,6 +154,60 @@ impl Win {
             Hit::Apps(h) => self.on_apps(h),
         }
         self.redraw();
+    }
+
+    pub(super) fn export_config(&mut self) {
+        let Some(path) = pick_save(self.hwnd) else { return };
+        match crate::settings::backup::export_to(&path) {
+            Ok(()) => {
+                let shown = path.display().to_string();
+                let _ = message(self.hwnd, &trf("Settings exported to {}", &[&shown]), MB_OK | MB_ICONINFORMATION);
+            }
+            Err(e) => {
+                let _ = message(self.hwnd, &trf("Couldn't export settings: {}", &[&e]), MB_OK | MB_ICONWARNING);
+            }
+        }
+    }
+
+    pub(super) fn import_config(&mut self) {
+        let Some(path) = pick_open(self.hwnd) else { return };
+        match crate::settings::backup::import_from(&path) {
+            Ok(cfg) => {
+                self.adopt_config(cfg);
+                self.redraw();
+                let _ = message(self.hwnd, tr("Settings imported"), MB_OK | MB_ICONINFORMATION);
+            }
+            Err(e) => {
+                let _ = message(self.hwnd, &trf("Couldn't import settings: {}", &[&e]), MB_OK | MB_ICONWARNING);
+            }
+        }
+    }
+
+    pub(super) fn reset_config(&mut self) {
+        let question = tr("Reset all settings to their defaults? Clipboard history, wallpapers and screenshots stay as they are.");
+        if message(self.hwnd, question, MB_YESNO | MB_ICONQUESTION).0 != IDYES.0 {
+            return;
+        }
+        match crate::settings::backup::reset() {
+            Ok(cfg) => {
+                self.adopt_config(cfg);
+                self.redraw();
+                let _ = message(self.hwnd, tr("Settings restored to their defaults"), MB_OK | MB_ICONINFORMATION);
+            }
+            Err(e) => {
+                let _ = message(self.hwnd, &trf("Couldn't reset settings: {}", &[&e]), MB_OK | MB_ICONWARNING);
+            }
+        }
+    }
+
+    fn adopt_config(&mut self, c: Config) {
+        // The words change at once; the island follows when it reads the file.
+        if crate::i18n::apply(&c.general.language) {
+            self.retitle();
+        }
+        self.view.cfg = c;
+        sync_tab_rows(&mut self.view.pages, &self.view.cfg.panels);
+        self.view.sync_search();
     }
 
     pub(super) fn on_apps(&mut self, h: AppsHit) {
@@ -203,14 +323,7 @@ impl Win {
 
     pub(super) fn write_all(&mut self, table: &str, keys: &[(&str, &str)]) {
         match crate::settings::edit::save_keys(table, keys) {
-            Ok(c) => {
-                // The words change at once; the island follows when it reads the file.
-                if crate::i18n::apply(&c.general.language) {
-                    self.retitle();
-                }
-                self.view.cfg = c;
-                sync_tab_rows(&mut self.view.pages, &self.view.cfg.panels);
-            }
+            Ok(c) => self.adopt_config(c),
             Err(e) => log::debug(&format!("settings: {e}")),
         }
     }

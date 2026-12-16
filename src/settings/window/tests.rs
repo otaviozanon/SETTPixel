@@ -10,7 +10,7 @@ const H: f32 = START_H - 32.0;
 fn view(title: &str, ptr: Pointer) -> View {
     let pages = pages();
     let page = pages.iter().position(|p| p.title == title).expect("page");
-    let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, panel_drag: None, provider: 0, apps_said: None, ptr, size: (W, H), flip: None };
+    let mut v = View { pages, page, cfg: Config::default(), scroll: 0.0, drag: None, panel_drag: None, provider: 0, apps_said: None, ptr, size: (W, H), flip: None, search: Field::default(), search_rows: Vec::new() };
     sync_tab_rows(&mut v.pages, &v.cfg.panels);
     v.clamp_scroll();
     v
@@ -190,4 +190,23 @@ fn shown_tab_rows_have_a_drag_handle_in_order() {
         .collect();
     assert!(grips.len() >= 10, "most rows are on screen");
     assert_eq!(grips, config::PANELS[..grips.len()]);
+}
+
+#[test]
+fn searching_filters_rows_and_shows_the_search_box() {
+    let mut v = view("General", Pointer::default());
+    v.search = Field::typed("volume");
+    v.sync_search();
+    assert!(v.searching());
+    assert!(v.search_rows.iter().any(|r| r.label == "Timer volume"));
+    let hits = drawn("settings-search", &v);
+    assert!(hits.iter().any(|(_, h)| matches!(h, Hit::Search)));
+    assert!(hits.iter().any(|(_, h)| matches!(h, Hit::ClearSearch)));
+    for (r, h) in &hits {
+        assert!(r.x >= 0.0 && r.x + r.w <= W && r.y + r.h > 0.0, "{h:?} at {r:?}");
+    }
+    v.search.text.clear();
+    v.sync_search();
+    assert!(!v.searching());
+    assert!(v.search_rows.is_empty());
 }

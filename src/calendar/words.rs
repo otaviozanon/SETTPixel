@@ -174,26 +174,35 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     None
 }
 
-/// "in 10 minutes", "in 2h", "in half an hour", "in 3 days": minutes from now.
+/// "in 10 minutes", "in 2h", "in half an hour", "in 3 days", "daqui a 10
+/// minutos": minutes from now.
 fn find_in(w: &mut Words) -> Option<i64> {
     for i in 0..w.low.len().saturating_sub(1) {
-        if !matches!(w.at(i), "in" | "em") {
-            continue;
-        }
-        if w.at(i + 1) == "half" && w.at(i + 2) == "an" && w.at(i + 3) == "hour" {
+        let at = w.at(i);
+        let (number_at, unit_at, first_words) = match at {
+            "in" | "em" => (i + 1, i + 2, 3),
+            "daqui" if w.at(i + 1) == "a" => (i + 2, i + 3, 4),
+            _ => continue,
+        };
+        if matches!(at, "in" | "em") {
+            if w.at(i + 1) == "half" && w.at(i + 2) == "an" && w.at(i + 3) == "hour" {
+                w.take(i, 4);
+                return Some(30);
+            }
+            if w.at(i + 1) == "meia" && w.at(i + 2) == "hora" {
+                w.take(i, 3);
+                return Some(30);
+            }
+        } else if w.at(i + 2) == "meia" && w.at(i + 3) == "hora" {
             w.take(i, 4);
             return Some(30);
         }
-        if w.at(i + 1) == "meia" && w.at(i + 2) == "hora" {
-            w.take(i, 3);
-            return Some(30);
-        }
-        let (number, unit) = w.at(i + 1).split_at(w.at(i + 1).find(|c: char| !c.is_ascii_digit()).unwrap_or(w.at(i + 1).len()));
+        let (number, unit) = w.at(number_at).split_at(w.at(number_at).find(|c: char| !c.is_ascii_digit()).unwrap_or(w.at(number_at).len()));
         let (n, unit, words) = match (number, unit) {
-            ("", "a" | "an" | "one") => (1, w.at(i + 2), 3),
+            ("", "a" | "an" | "one" | "uma" | "um") => (1, w.at(unit_at), first_words),
             ("", _) => continue,
-            (n, "") => (n.parse().unwrap_or(0), w.at(i + 2), 3),
-            (n, unit) => (n.parse().unwrap_or(0), unit, 2),
+            (n, "") => (n.parse().unwrap_or(0), w.at(unit_at), first_words),
+            (n, unit) => (n.parse().unwrap_or(0), unit, first_words - 1),
         };
         let each = match unit {
             "m" | "min" | "mins" | "minute" | "minutes" | "minuto" | "minutos" => 1,
@@ -220,10 +229,40 @@ fn full_pt(s: &str) -> bool {
     WEEKDAYS_PT.iter().any(|names| names.contains(&s))
 }
 
-/// 1..=31 out of "12", "12th", "3rd".
+/// 1..=31 out of "12", "12th", "3rd", "1º", "1o".
 fn day_number(s: &str) -> Option<u8> {
-    let digits = ["st", "nd", "rd", "th"].iter().find_map(|e| s.strip_suffix(e)).unwrap_or(s);
+    let digits = ["st", "nd", "rd", "th", "º", "°", "o", "ª"].iter().find_map(|e| s.strip_suffix(e)).unwrap_or(s);
     digits.parse().ok().filter(|d| digits.len() <= 2 && (1..=31).contains(d))
+}
+
+/// A numeric date written `day/month` (Brazilian order), optionally with a
+/// four-digit year: "12/12", "11/12/2026". Without a year, the next one not
+/// yet over.
+fn slash_date(s: &str, today: Day) -> Option<Day> {
+    let num = |t: &str, most: usize| (!t.is_empty() && t.len() <= most && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<u32>().ok()).flatten();
+    let parts: Vec<&str> = s.split('/').collect();
+    let (day, month, year) = match parts.as_slice() {
+        [d, m] => (num(d, 2)?, num(m, 2)?, None),
+        [d, m, y] if y.len() == 4 => (num(d, 2)?, num(m, 2)?, Some(num(y, 4)? as i32)),
+        _ => return None,
+    };
+    if !(1..=31).contains(&day) || !(1..=12).contains(&month) {
+        return None;
+    }
+    match year {
+        Some(year) => {
+            let date = Day { year, month: month as u8, day: day as u8 };
+            (Month::of(Day::from_number(date.number())) == Month::of(date)).then_some(date)
+        }
+        None => next_date(month as u8, day as u8, today),
+    }
+}
+
+/// Whether `s` names a weekday (full name or common abbreviation).
+fn weekday_word(s: &str) -> bool {
+    let short = s.trim_end_matches("-feira");
+    named(&WEEKDAYS, s).is_some()
+        || WEEKDAYS_PT.iter().any(|names| names.iter().any(|n| *n == short || (short.len() >= 3 && short.len() <= 4 && n.starts_with(short))))
 }
 
 /// The next `day`.`month` that isn't over.
@@ -249,6 +288,20 @@ fn date_pair(w: &mut Words, m: usize, d: usize, start: usize, n: usize, today: D
 /// A day in the words. `time`: where the time was found; short names of
 /// weekdays count only next to it ("fri 3pm", not "sun cream").
 fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool)> {
+    // A numeric date wins over a weekday word beside it ("sexta 11/12").
+    for i in 0..w.low.len() {
+        if w.used[i] {
+            continue;
+        }
+        let Some(date) = slash_date(w.at(i), today) else { continue };
+        for j in [i.wrapping_sub(1), i.wrapping_add(1)] {
+            if j < w.low.len() && !w.used[j] && weekday_word(w.at(j)) {
+                w.used[j] = true;
+            }
+        }
+        w.take(i, 1);
+        return Some((date, false));
+    }
     for i in 0..w.low.len() {
         if w.used[i] {
             continue;
@@ -413,6 +466,13 @@ mod tests {
         assert_eq!(got("almoço amanhã meio dia"), is("Almoço", 1, "12:00"));
         assert_eq!(got("festa meia-noite"), is("Festa", 1, "0:00"));
         assert_eq!(got("festa meia noite"), is("Festa", 1, "0:00"));
+        assert_eq!(got("cabeleireiro 12/12"), is("Cabeleireiro", 5, "9:00"));
+        assert_eq!(got("cabeleireiro 12/12 às 18h"), is("Cabeleireiro", 5, "18:00"));
+        assert_eq!(got("cabeleireiro sexta 11/12"), is("Cabeleireiro", 4, "9:00"));
+        assert_eq!(got("cabeleireiro 12/12/2026 10h"), is("Cabeleireiro", 5, "10:00"));
+        assert_eq!(got("cabeleireiro daqui a 10 minutos"), is("Cabeleireiro", 0, "14:15"));
+        assert_eq!(got("cabeleireiro daqui a 2 horas"), is("Cabeleireiro", 0, "16:05"));
+        assert_eq!(got("cabeleireiro 1º de janeiro 10h"), is("Cabeleireiro", 25, "10:00"));
     }
 
     #[test]

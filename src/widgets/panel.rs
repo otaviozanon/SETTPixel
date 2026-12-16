@@ -2,6 +2,7 @@
 
 mod actions;
 mod draw;
+mod store;
 
 use std::f32::consts::TAU;
 
@@ -11,7 +12,7 @@ use super::sky::{self, Sky};
 use super::timer::{self, State, Timer, left_text, now_ms};
 use super::weather::{self, DAYS, DayAhead, Report, Trouble, degrees, degrees_unit};
 use crate::config::{Rgba, TempUnit, Theme};
-use crate::events::AppEvent;
+use crate::events::{AppEvent, EventSender};
 use crate::i18n::{tr, trf};
 use crate::layout::RectF;
 use crate::log;
@@ -229,6 +230,19 @@ fn stale(asked: Option<u64>, failed: bool, now: u64) -> bool {
 impl WidgetsPanel {
     pub fn new() -> Self {
         Self { minute_pick: 5, minute_anim: 5.0, minute_target: 5.0, ..Self::default() }
+    }
+
+    /// Starts the panel with a timer and Pomodoro phase saved by a past run.
+    pub fn resume(tx: EventSender) -> Self {
+        let mut panel = Self::new();
+        if let Some((timer, phase)) = store::load(now_ms(), store::unix_ms()) {
+            if matches!(timer.state, State::Running { .. }) {
+                timer::wait(timer, tx);
+            }
+            panel.timer = timer;
+            panel.pomodoro = phase;
+        }
+        panel
     }
 }
 

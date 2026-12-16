@@ -90,7 +90,10 @@ Copy the ICS link, then press Paste link.
 Copy the link, then press Paste link.
 Copy “Secret address in iCal format”, then press Paste link.
 Couldn't be opened
+Couldn't export settings: {}
+Couldn't import settings: {}
 Couldn't keep a copy of your own wallpaper, so nothing was changed
+Couldn't reset settings: {}
 Couldn't save the picture
 Couldn't save the picture: {}
 Ctrl+Print Screen
@@ -119,6 +122,8 @@ Dynamic Island
 Energy saver
 Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
 Events from the calendars you use
+Export SETTPixel settings
+Export settings
 Extend
 Fetched from LRCLIB using only the song title and artist
 File shelf
@@ -162,6 +167,8 @@ How quickly the island opens and closes
 How thick the line is over maximised windows
 Icon
 Images
+Import SETTPixel settings
+Import settings
 In {} days
 Indicators
 Install
@@ -258,6 +265,7 @@ No output device
 No paired devices
 No place by that name
 No screenshot
+No settings found
 No sound device
 No wireless displays found
 None. Use the button on a clipboard item to skip its app.
@@ -347,6 +355,8 @@ Remove
 Remove SETTPixel
 Remove SETTPixel from this PC?
 Removing. Windows may ask for your permission…
+Reset all settings to their defaults? Clipboard history, wallpapers and screenshots stay as they are.
+Reset to defaults
 Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
 Restart
 Rose
@@ -369,12 +379,17 @@ Screenshot key
 Screenshot taken
 Search
 Search key
+Search settings
 Search the web for “{}”
 Second screen only
 Secured
 Settings
 Settings and clipboard history live here
 Settings error
+Settings exported to {}
+Settings imported
+Settings matching what you typed
+Settings restored to their defaults
 Shape
 Shape & size
 Shortcuts

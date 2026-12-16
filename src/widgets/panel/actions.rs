@@ -1,6 +1,7 @@
 //! Widgets state, panel hooks and user actions.
 
 use super::*;
+use super::store;
 
 impl WidgetsPanel {
     /// Follows the settings; another place makes the old report worthless.
@@ -33,6 +34,7 @@ impl WidgetsPanel {
         self.stop_editing();
         self.timer = self.timer.start_seconds(seconds.max(1), now_ms());
         timer::wait(self.timer, ctx.tx.clone());
+        store::save(&self.timer, self.pomodoro);
     }
 
     /// The wheel under a point of the island, if any.
@@ -132,10 +134,12 @@ impl Panel for WidgetsPanel {
             WidgetAction::PauseOrGoOn => {
                 self.timer = self.timer.pause_or_go_on(now_ms());
                 timer::wait(self.timer, ctx.tx.clone());
+                store::save(&self.timer, self.pomodoro);
             }
             WidgetAction::Stop => {
                 self.timer = self.timer.stop();
                 self.pomodoro = None;
+                store::save(&self.timer, self.pomodoro);
             }
         }
         true
@@ -172,6 +176,7 @@ impl Panel for WidgetsPanel {
                     self.popups.push(PopupKind::Timer { seconds: t.seconds });
                 }
                 crate::sound::play_timer(ctx.cfg.widgets.timer_volume, &ctx.cfg.widgets.timer_sound);
+                store::save(&self.timer, self.pomodoro);
                 true
             }
             _ => false,

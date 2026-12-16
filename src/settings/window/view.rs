@@ -43,11 +43,11 @@ pub(super) fn draw_brand(p: &mut Painter) {
 }
 
 /// The page's title, large as Windows' Settings has it, with its one line under it.
-pub(super) fn draw_head(p: &mut Painter, page: &Page, x: f32, w: f32) {
-    let title = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
-    p.text(tr(page.title), RectF { x, y: TITLE_Y, w, h: 38.0 }, &title);
+pub(super) fn draw_head(p: &mut Painter, title: &str, subtitle: &str, x: f32, w: f32) {
+    let title_st = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
+    p.text(title, RectF { x, y: TITLE_Y, w, h: 38.0 }, &title_st);
     let sub = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
-    p.text(tr(page.subtitle), RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
+    p.text(subtitle, RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
 }
 
 /// A row's card: its rect, a little in from the next row on each side it has one.
@@ -78,7 +78,7 @@ pub(super) fn row_height(r: &Row, w: f32, cfg: &Config) -> f32 {
         Control::AiAdd => apps::add_height(cfg, w),
         Control::Player => apps::player_height(cfg, w),
         Control::Skipped => 100.0,
-        Control::DataFolder => 150.0,
+        Control::DataFolder => 214.0,
         Control::Updates => 112.0,
         Control::Calendars => calendars::height(feeds::feeds().len()),
         Control::Language => language_height(w),
@@ -112,6 +112,8 @@ pub(super) fn draw_data(p: &mut Painter, ptr: &Pointer, r: RectF, hits: &mut Vec
     let dir = config::data_dir();
     p.text(&dir.to_string_lossy(), RectF { x: r.x + INSET, y: r.y + 58.0, w: r.w - 2.0 * INSET, h: 18.0 }, &mono);
     draw_buttons(p, ptr, r.x + INSET, r.y + 86.0, [(tr("Open data folder"), Hit::OpenData), (tr("Open config file"), Hit::OpenConfig)], hits);
+    draw_buttons(p, ptr, r.x + INSET, r.y + 124.0, [(tr("Export settings"), Hit::ExportConfig), (tr("Import settings"), Hit::ImportConfig)], hits);
+    draw_buttons(p, ptr, r.x + INSET, r.y + 162.0, [(tr("Reset to defaults"), Hit::ResetConfig)], hits);
 }
 
 pub(super) fn draw_buttons<const N: usize>(p: &mut Painter, ptr: &Pointer, mut x: f32, y: f32, all: [(&str, Hit); N], hits: &mut Vec<(RectF, Hit)>) {
@@ -203,7 +205,7 @@ impl View {
         draw_brand(p);
         for (i, page) in self.pages.iter().enumerate() {
             let r = RectF { x: NAV_X, y: NAV_TOP + i as f32 * NAV_STEP, w: SIDEBAR_W - 2.0 * NAV_X, h: NAV_H };
-            self.draw_nav(p, r, page, i == self.page);
+            self.draw_nav(p, r, page, !self.searching() && i == self.page);
             hits.push((r, Hit::Nav(i)));
         }
         if let Some(r) = support_spot(h, self.pages.len()) {
@@ -238,37 +240,93 @@ impl View {
         if page.rows.iter().any(|r| matches!(r.control, Control::Themes)) { PREVIEW_H + CARD_GAP } else { 0.0 }
     }
 
+    /// Whether the search box is filtering the settings.
+    pub(super) fn searching(&self) -> bool {
+        !self.search.text.trim().is_empty()
+    }
+
+    /// Rebuilds the search results after the query or config/language changed.
+    pub(super) fn sync_search(&mut self) {
+        self.search_rows = crate::settings::search::results(&self.pages, &self.search.text);
+        self.scroll = 0.0;
+    }
+
+    /// The rows shown now: the page's own, or the search results.
+    fn rows(&self) -> &[Row] {
+        if self.searching() { &self.search_rows } else { &self.pages[self.page].rows }
+    }
+
     /// How tall each row of the page is.
     pub(super) fn row_heights(&self) -> Vec<f32> {
-        self.pages[self.page].rows.iter().map(|r| self.row_height(r)).collect()
+        self.rows().iter().map(|r| self.row_height(r)).collect()
     }
 
     /// Keeps the page's scroll within its content.
     pub(super) fn clamp_scroll(&mut self) {
-        let page = &self.pages[self.page];
-        let (_, rows) = stack(&self.row_heights(), &cards(&page.rows));
-        let total = Self::preview_room(page) + rows;
+        let heights = self.row_heights();
+        let (_, rows) = stack(&heights, &cards(self.rows()));
+        let preview = if self.searching() { 0.0 } else { Self::preview_room(&self.pages[self.page]) };
+        let total = preview + rows;
         let view_h = self.size.1 - TOP;
         self.scroll = self.scroll.clamp(0.0, (total - view_h + BOTTOM_ROOM).max(0.0));
     }
 
     pub(super) fn draw_page(&self, p: &mut Painter, area: RectF, hits: &mut Vec<(RectF, Hit)>) {
         let page = &self.pages[self.page];
+        let searching = self.searching();
         let (x, w) = (area.x + PAD, self.content_w());
-        draw_head(p, page, x, w);
+        const SEARCH_W: f32 = 220.0;
+        const SEARCH_H: f32 = 32.0;
+        let head_w = (w - SEARCH_W - 16.0).max(100.0);
+        let (title, subtitle) = if searching {
+            (tr("Search").to_string(), tr("Settings matching what you typed").to_string())
+        } else {
+            (tr(page.title).to_string(), tr(page.subtitle).to_string())
+        };
+        draw_head(p, &title, &subtitle, x, head_w);
+
+        // The search box at the top right of every page.
+        let box_r = RectF { x: x + w - SEARCH_W, y: TITLE_Y, w: SEARCH_W, h: SEARCH_H };
+        let box_look = self.ptr.look(box_r);
+        p.round_rect(box_r, SEARCH_H / 2.0, faint(if box_look == Look::Idle { 0x12 } else { 0x1E }));
+        p.round_rect_stroke(box_r, SEARCH_H / 2.0, 1.0, faint(0x16));
+        p.icon('\u{E721}', RectF { x: box_r.x + 8.0, y: box_r.y, w: 22.0, h: box_r.h }, 12.0, p.theme.subtext);
+        let room = if self.search.text.is_empty() { 10.0 } else { 30.0 };
+        self.search.draw(
+            p,
+            RectF { x: box_r.x + 32.0, y: box_r.y, w: box_r.w - 32.0 - room, h: box_r.h },
+            tr("Search settings"),
+            12.5,
+        );
+        hits.push((box_r, Hit::Search));
+        if !self.search.text.is_empty() {
+            let clear = RectF { x: box_r.x + box_r.w - 27.0, y: box_r.y + 6.0, w: 20.0, h: 20.0 };
+            let look = self.ptr.look(clear);
+            p.icon('\u{E711}', clear, 9.0, if look == Look::Idle { faint(0x88) } else { lit(0xD8, look) });
+            hits.push((clear, Hit::ClearSearch));
+        }
+
+        if searching && self.search_rows.is_empty() {
+            let st = TextStyle { size: 13.0, color: faint(0xA8), align: Align::Center, ..TextStyle::default() };
+            p.text(tr("No settings found"), RectF { x: area.x, y: TOP + 40.0, w: area.w, h: 24.0 }, &st);
+            return;
+        }
+
         let view = RectF { x: area.x, y: TOP, w: area.w, h: area.h - TOP };
-        if self.scroll > 0.0 {
+        if self.scroll > 0.4 {
             // A fine line where the cards slide under the title.
             widgets::hairline(p, area.x, TOP - 1.0, area.w);
         }
         p.push_clip(view);
         let mut y = TOP - self.scroll;
-        if Self::preview_room(page) > 0.0 {
+        let preview = if searching { 0.0 } else { Self::preview_room(page) };
+        if preview > 0.0 {
             self.draw_preview(p, RectF { x, y, w, h: PREVIEW_H });
-            y += Self::preview_room(page);
+            y += preview;
         }
+        let rows = self.rows();
         let heights = self.row_heights();
-        let groups = cards(&page.rows);
+        let groups = cards(rows);
         let (ys, _) = stack(&heights, &groups);
         let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
         for g in groups {
@@ -281,14 +339,14 @@ impl View {
                 // Each setting on a card of its own, a little apart.
                 let c = row_card(r, i == g.start, i == last);
                 widgets::card(p, c);
-                if page.rows[i].control.flips() {
+                if rows[i].control.flips() {
                     widgets::card_lit(p, c, self.ptr.look(r));
                 }
-                self.draw_row(p, r, i, &page.rows[i], hits);
+                self.draw_row(p, r, i, &rows[i], hits);
             }
         }
         p.pop_clip();
-        hits.retain(|(r, h)| matches!(h, Hit::Nav(_)) || shows(*r));
+        hits.retain(|(r, h)| matches!(h, Hit::Nav(_) | Hit::Search | Hit::ClearSearch) || shows(*r));
     }
 
     /// The island as it will look: closed and open, in the current theme.
@@ -513,7 +571,7 @@ impl View {
     }
 
     pub(super) fn slider_of(&self, i: usize) -> Option<(&'static str, &'static str, f32, f32, f32)> {
-        match self.pages[self.page].rows.get(i)?.control {
+        match self.rows().get(i)?.control {
             Control::Slider { table, key, min, max, step, .. } => Some((table, key, min, max, step)),
             _ => None,
         }
