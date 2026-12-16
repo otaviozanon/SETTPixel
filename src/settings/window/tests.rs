@@ -210,3 +210,14 @@ fn searching_filters_rows_and_shows_the_search_box() {
     assert!(!v.searching());
     assert!(v.search_rows.is_empty());
 }
+
+#[test]
+fn scroll_thumb_appears_only_when_content_is_taller_than_the_page() {
+    let area = RectF { x: SIDEBAR_W, y: 0.0, w: W - SIDEBAR_W, h: H };
+    let view_h = H - TOP;
+    assert!(scrollbar_thumb(area, view_h, view_h - 1.0, 0.0).is_none());
+    let top = scrollbar_thumb(area, view_h, view_h * 2.0, 0.0).expect("content overflows");
+    assert!(top.h >= 24.0 && top.x + top.w <= W && top.y >= TOP + 6.0 - 0.01);
+    let bottom = scrollbar_thumb(area, view_h, view_h * 2.0, view_h).expect("scrolled");
+    assert!((bottom.y + bottom.h - (TOP + 6.0 + view_h - 12.0)).abs() < 0.01);
+}

@@ -43,11 +43,30 @@ pub(super) fn draw_brand(p: &mut Painter) {
 }
 
 /// The page's title, large as Windows' Settings has it, with its one line under it.
-pub(super) fn draw_head(p: &mut Painter, title: &str, subtitle: &str, x: f32, w: f32) {
-    let title_st = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
-    p.text(title, RectF { x, y: TITLE_Y, w, h: 38.0 }, &title_st);
+/// The title shrinks a little when `title_w` is narrower than it is; the
+/// subtitle can use the full width under the search box.
+pub(super) fn draw_head(p: &mut Painter, title: &str, subtitle: &str, x: f32, w: f32, title_w: f32) {
+    let mut title_st = TextStyle { size: 28.0, weight: 600, color: WHITE, ..TextStyle::default() };
+    while title_st.size > 20.0 && p.text_width(title, &title_st) > title_w {
+        title_st.size -= 1.0;
+    }
+    p.text(title, RectF { x, y: TITLE_Y, w: title_w, h: 38.0 }, &title_st);
     let sub = TextStyle { size: 13.0, color: faint(0xA8), ..TextStyle::default() };
     p.text(subtitle, RectF { x, y: SUBTITLE_Y, w, h: 20.0 }, &sub);
+}
+
+/// The thin scrollbar thumb for content `total` tall in `view_h`, at the
+/// right edge of `area`; None when everything fits.
+pub(super) fn scrollbar_thumb(area: RectF, view_h: f32, total: f32, scroll: f32) -> Option<RectF> {
+    if total <= view_h + 0.5 || view_h <= 12.0 {
+        return None;
+    }
+    let track_y = TOP + 6.0;
+    let track_h = (view_h - 12.0).max(1.0);
+    let thumb_h = (track_h * view_h / total).clamp(24.0, track_h);
+    let max_scroll = total - view_h;
+    let y = track_y + (scroll.clamp(0.0, max_scroll) / max_scroll) * (track_h - thumb_h);
+    Some(RectF { x: area.x + area.w - 10.0, y, w: 4.0, h: thumb_h })
 }
 
 /// A row's card: its rect, a little in from the next row on each side it has one.
@@ -275,15 +294,24 @@ impl View {
         let page = &self.pages[self.page];
         let searching = self.searching();
         let (x, w) = (area.x + PAD, self.content_w());
-        const SEARCH_W: f32 = 220.0;
+        const SEARCH_W: f32 = 210.0;
         const SEARCH_H: f32 = 32.0;
         let head_w = (w - SEARCH_W - 16.0).max(100.0);
         let (title, subtitle) = if searching {
-            (tr("Search").to_string(), tr("Settings matching what you typed").to_string())
+            let count = self.search_rows.iter().filter(|r| !matches!(r.control, Control::Heading)).count();
+            let query = self.search.text.trim();
+            let sub = if count == 0 {
+                tr("Settings matching what you typed").to_string()
+            } else if count == 1 {
+                trf("1 result for \"{}\"", &[&query])
+            } else {
+                trf("{} results for \"{}\"", &[&count, &query])
+            };
+            (tr("Search").to_string(), sub)
         } else {
             (tr(page.title).to_string(), tr(page.subtitle).to_string())
         };
-        draw_head(p, &title, &subtitle, x, head_w);
+        draw_head(p, &title, &subtitle, x, w, head_w);
 
         // The search box at the top right of every page.
         let box_r = RectF { x: x + w - SEARCH_W, y: TITLE_Y, w: SEARCH_W, h: SEARCH_H };
@@ -327,7 +355,7 @@ impl View {
         let rows = self.rows();
         let heights = self.row_heights();
         let groups = cards(rows);
-        let (ys, _) = stack(&heights, &groups);
+        let (ys, content_h) = stack(&heights, &groups);
         let shows = |r: RectF| r.y + r.h > view.y && r.y < view.y + view.h;
         for g in groups {
             let last = g.end - 1;
@@ -346,6 +374,11 @@ impl View {
             }
         }
         p.pop_clip();
+        if let Some(thumb) = scrollbar_thumb(area, view.h, preview + content_h, self.scroll) {
+            let track = RectF { x: thumb.x, y: TOP + 6.0, w: thumb.w, h: view.h - 12.0 };
+            p.round_rect(track, thumb.w / 2.0, faint(0x12));
+            p.round_rect(thumb, thumb.w / 2.0, faint(0x8C));
+        }
         hits.retain(|(r, h)| matches!(h, Hit::Nav(_) | Hit::Search | Hit::ClearSearch) || shows(*r));
     }
 
@@ -395,11 +428,35 @@ impl View {
         }
     }
 
+    /// Text with the query's words picked out in orange while searching.
+    fn marked_text(&self, p: &mut Painter, text: &str, r: RectF, st: &TextStyle) {
+        let query = self.searching().then(|| self.search.text.trim());
+        let spans = query.map_or_else(Vec::new, |q| crate::settings::search::match_ranges(text, q));
+        if spans.is_empty() {
+            p.text(text, r, st);
+            return;
+        }
+        const MARK: Rgba = Rgba(0xF5, 0x82, 0x2A, 0xFF);
+        let marked = TextStyle { color: MARK, ..*st };
+        p.push_clip(r);
+        p.text(text, r, st);
+        for (a, b) in spans {
+            let prefix = p.text_width(&text[..a], st);
+            if prefix >= r.w {
+                break;
+            }
+            let part = &text[a..b];
+            let w = p.text_width(part, st) + 1.0;
+            p.text(part, RectF { x: r.x + prefix, y: r.y, w: w.min(r.w - prefix), h: r.h }, &marked);
+        }
+        p.pop_clip();
+    }
+
     pub(super) fn draw_row(&self, p: &mut Painter, r: RectF, i: usize, row: &Row, hits: &mut Vec<(RectF, Hit)>) {
         if matches!(row.control, Control::Heading) {
             const SECTION: Rgba = Rgba(0xF5, 0x82, 0x2A, 0xFF);
             let st = TextStyle { size: 11.5, weight: 700, color: SECTION, ..TextStyle::default() };
-            p.text(tr(row.label), RectF { x: r.x + INSET, y: r.y + 8.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
+            self.marked_text(p, tr(row.label), RectF { x: r.x + INSET, y: r.y + 8.0, w: r.w - 2.0 * INSET, h: 18.0 }, &st);
             return;
         }
         // A switch's whole card is pressed to flip it, so the whole card lights up.
@@ -480,10 +537,11 @@ impl View {
         let has_desc = !row.desc.is_empty();
         let top = if row.control.is_block() || has_desc { r.y + 12.0 } else { r.y + (r.h - 20.0) / 2.0 };
         let label = TextStyle { size: 14.0, color: WHITE, ..TextStyle::default() };
-        p.text(tr(row.label), RectF { x: r.x + INSET + grip, y: top, w, h: 20.0 }, &label);
+        let left = r.x + INSET + grip;
+        self.marked_text(p, tr(row.label), RectF { x: left, y: top, w, h: 20.0 }, &label);
         if has_desc {
             let d = TextStyle { size: 12.0, color: faint(0xA8), ..TextStyle::default() };
-            p.text(tr(row.desc), RectF { x: r.x + INSET + grip, y: top + 21.0, w, h: 18.0 }, &d);
+            self.marked_text(p, tr(row.desc), RectF { x: left, y: top + 21.0, w, h: 18.0 }, &d);
         }
     }
 

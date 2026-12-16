@@ -592,3 +592,5 @@ Settings exported to {}	Configurações exportadas para {}
 Settings imported	Configurações importadas
 Settings matching what you typed	Configurações que correspondem ao que você digitou
 Settings restored to their defaults	Configurações restauradas para o padrão
+1 result for "{}"	1 resultado para "{}"
+{} results for "{}"	{} resultados para "{}"

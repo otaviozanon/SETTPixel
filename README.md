@@ -28,8 +28,8 @@ pill with the SETTPixel icon (grey tile, yellow eyes). Point at it and it opens.
   weather and a timer with quick choices, Apple-style minute/second wheels,
   a one-click Pomodoro (25 min focus / 5 min break by default, both changed in
   Settings, Tabs) and three timer sounds with adjustable volume (bundled WAVs,
-  test button in Settings). Timer and Pomodoro state comes back after the app
-  is closed and reopened. Calendar quick-add accepts `18h00 cabeleireiro`,
+  test button in Settings). Timer and Pomodoro state and the last custom wheel picks come back
+  after the app is closed and reopened. Calendar quick-add accepts `18h00 cabeleireiro`,
   `12/12 às 18h`, `sexta 11/12`, `daqui a 10 minutos`, `1º de janeiro`,
   `cabeleireiro amanhã 9h30`, `sexta-feira que vem 15h`, `12 de dezembro às
   18h`, `depois de amanhã 10h`, `ao meio-dia`, `meia-noite`, `em 10 minutos`

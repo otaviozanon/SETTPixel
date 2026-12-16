@@ -104,6 +104,8 @@ pub struct WidgetsPanel {
     wheel_areas: [RectF; 2],
     wheel_hover: Option<usize>,
     wheel_drag: Option<(usize, f32)>,
+    /// True only for the panel the app started with `resume` (not unit tests).
+    persist: bool,
 }
 
 fn faint(c: Rgba, a: u8) -> Rgba {
@@ -232,15 +234,29 @@ impl WidgetsPanel {
         Self { minute_pick: 5, minute_anim: 5.0, minute_target: 5.0, ..Self::default() }
     }
 
-    /// Starts the panel with a timer and Pomodoro phase saved by a past run.
+    /// Starts the panel with the timer, Pomodoro phase and custom wheel picks
+    /// saved by a past run.
     pub fn resume(tx: EventSender) -> Self {
         let mut panel = Self::new();
-        if let Some((timer, phase)) = store::load(now_ms(), store::unix_ms()) {
-            if matches!(timer.state, State::Running { .. }) {
-                timer::wait(timer, tx);
+        panel.persist = true;
+        if let Some(saved) = store::load(now_ms(), store::unix_ms()) {
+            if let Some(timer) = saved.timer {
+                if matches!(timer.state, State::Running { .. }) {
+                    timer::wait(timer, tx);
+                }
+                panel.timer = timer;
+                panel.pomodoro = saved.pomodoro;
             }
-            panel.timer = timer;
-            panel.pomodoro = phase;
+            if let Some(m) = saved.minute_pick {
+                panel.minute_pick = m;
+                panel.minute_anim = m as f32;
+                panel.minute_target = m as f32;
+            }
+            if let Some(s) = saved.second_pick {
+                panel.second_pick = s;
+                panel.second_anim = s as f32;
+                panel.second_target = s as f32;
+            }
         }
         panel
     }

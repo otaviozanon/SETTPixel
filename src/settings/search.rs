@@ -5,21 +5,54 @@ use super::model::{Control, Page, Row};
 use crate::i18n::{self, Lang};
 
 /// Lowercase without accents, so "configuracao" finds "Configuração".
-fn fold(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        let c = c.to_lowercase().next().unwrap_or(c);
-        out.push(match c {
-            'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'í' | 'ì' | 'î' | 'ï' => 'i',
-            'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
-            'ú' | 'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            c => c,
-        });
+fn fold_char(c: char) -> char {
+    let c = c.to_lowercase().next().unwrap_or(c);
+    match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+        'é' | 'è' | 'ê' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => 'i',
+        'ó' | 'ò' | 'ô' | 'õ' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ç' => 'c',
+        c => c,
     }
-    out
+}
+
+fn fold(s: &str) -> String {
+    s.chars().map(fold_char).collect()
+}
+
+/// Byte ranges of `text` matching the query's words, ignoring case and
+/// accents; overlapping ranges are merged.
+pub fn match_ranges(text: &str, query: &str) -> Vec<(usize, usize)> {
+    let terms: Vec<Vec<char>> = fold(query).split_whitespace().map(|t| t.chars().collect()).collect();
+    if terms.is_empty() {
+        return Vec::new();
+    }
+    let chars: Vec<(char, usize, usize)> = text.char_indices().map(|(i, c)| (fold_char(c), i, i + c.len_utf8())).collect();
+    let mut spans: Vec<(usize, usize)> = Vec::new();
+    for term in terms {
+        if term.is_empty() || term.len() > chars.len() {
+            continue;
+        }
+        for start in 0..=chars.len() - term.len() {
+            if chars[start..start + term.len()].iter().zip(&term).all(|(a, b)| a.0 == *b) {
+                spans.push((chars[start].1, chars[start + term.len() - 1].2));
+            }
+        }
+    }
+    spans.sort_unstable();
+    let mut merged: Vec<(usize, usize)> = Vec::new();
+    for (a, b) in spans {
+        if let Some(last) = merged.last_mut() {
+            if a <= last.1 {
+                last.1 = last.1.max(b);
+                continue;
+            }
+        }
+        merged.push((a, b));
+    }
+    merged
 }
 
 fn push_text(hay: &mut String, key: &str) {
@@ -105,5 +138,17 @@ mod tests {
         assert!(labels("aparencia").contains(&"Theme"), "{:?}", labels("aparencia"));
         assert!(labels("idioma").contains(&"Language"), "{:?}", labels("idioma"));
         assert!(labels("TIMER   volume").contains(&"Timer volume"));
+    }
+
+    #[test]
+    fn matched_parts_are_found_ignoring_case_and_accents() {
+        let text = "Configuração de áudio";
+        let ranges = match_ranges(text, "configuracao audio");
+        let found: Vec<&str> = ranges.iter().map(|&(a, b)| &text[a..b]).collect();
+        assert_eq!(found, ["Configuração", "áudio"]);
+        assert!(match_ranges("Timer volume", "xyz").is_empty());
+        // Overlapping terms merge into one range.
+        let text = "Volume";
+        assert_eq!(match_ranges(text, "vol lume"), vec![(0, 6)]);
     }
 }

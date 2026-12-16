@@ -1,5 +1,6 @@
 +{} more
 1 event
+1 result for "{}"
 A note before events
 AI
 AI apps on this PC, a website, or any program
@@ -583,6 +584,7 @@ there is no app to update
 {} on the shelf
 {} pictures
 {} presentations
+{} results for "{}"
 {} sound files
 {} spreadsheets
 {} subtitles

@@ -34,7 +34,7 @@ impl WidgetsPanel {
         self.stop_editing();
         self.timer = self.timer.start_seconds(seconds.max(1), now_ms());
         timer::wait(self.timer, ctx.tx.clone());
-        store::save(&self.timer, self.pomodoro);
+        self.save_timer();
     }
 
     /// The wheel under a point of the island, if any.
@@ -52,6 +52,13 @@ impl WidgetsPanel {
         } else {
             self.second_pick = wheel_after(self.second_pick, steps);
             self.second_target += steps as f32;
+        }
+        self.save_timer();
+    }
+
+    fn save_timer(&self) {
+        if self.persist {
+            store::save(&self.timer, self.pomodoro, self.minute_pick, self.second_pick);
         }
     }
 
@@ -134,12 +141,12 @@ impl Panel for WidgetsPanel {
             WidgetAction::PauseOrGoOn => {
                 self.timer = self.timer.pause_or_go_on(now_ms());
                 timer::wait(self.timer, ctx.tx.clone());
-                store::save(&self.timer, self.pomodoro);
+                self.save_timer();
             }
             WidgetAction::Stop => {
                 self.timer = self.timer.stop();
                 self.pomodoro = None;
-                store::save(&self.timer, self.pomodoro);
+                self.save_timer();
             }
         }
         true
@@ -176,7 +183,7 @@ impl Panel for WidgetsPanel {
                     self.popups.push(PopupKind::Timer { seconds: t.seconds });
                 }
                 crate::sound::play_timer(ctx.cfg.widgets.timer_volume, &ctx.cfg.widgets.timer_sound);
-                store::save(&self.timer, self.pomodoro);
+                self.save_timer();
                 true
             }
             _ => false,
