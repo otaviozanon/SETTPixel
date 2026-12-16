@@ -407,6 +407,7 @@ Storage
 Sunset
 Support SETTPixel
 Synced lyrics
+TXT and Markdown work without Office
 Tabs
 Taskbar settings
 Tasks
@@ -418,6 +419,7 @@ That PDF can't be read
 That calendar is here already.
 That device can only be connected from Windows' Bluetooth settings
 That didn't work
+That document couldn't be read
 That file can't be read
 That file has a password
 That file has no name
@@ -426,6 +428,7 @@ That isn't a calendar link: copy the link first, then press Paste link.
 That kind of file can't be converted
 That link gives a web page, not a calendar: copy the secret (iCal) address.
 That picture couldn't be written
+That subtitle couldn't be read
 That time is over
 The AI tab is full: hide one to add another.
 The clipboard has no link or program path.
@@ -567,6 +570,7 @@ there is no app to update
 {} presentations
 {} sound files
 {} spreadsheets
+{} subtitles
 {} videos
 {}, feels like {}
 {}: open the island and click Update

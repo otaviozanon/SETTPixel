@@ -107,6 +107,7 @@ fn called(kind: Kind, files: &[String]) -> String {
         (many, Kind::Pdf) => trf("{} PDFs", &[&many.len()]),
         (many, Kind::Sheet) => trf("{} spreadsheets", &[&many.len()]),
         (many, Kind::Slides) => trf("{} presentations", &[&many.len()]),
+        (many, Kind::Subtitle) => trf("{} subtitles", &[&many.len()]),
     }
 }
 
@@ -243,9 +244,11 @@ impl ToolsPanel {
             Work::Ready { kind, files } => {
                 corner(p, r, GLYPH_CLOSE, 11.0, ToolAction::Clear, hits);
                 p.text(&called(*kind, files), line(0.0), &name);
-                let missing = kind.is_document() && self.engine.is_none();
+                let text_ready = *kind == Kind::Document && files.iter().all(|f| super::doctext::can(f));
+                let missing = kind.is_document() && self.engine.is_none() && !text_ready;
                 let hint = match kind {
                     Kind::Pdf if missing => tr("Into Word it needs Office or LibreOffice"),
+                    Kind::Document if text_ready && self.engine.is_none() => tr("TXT and Markdown work without Office"),
                     _ if missing => tr("Needs Office or LibreOffice (free)"),
                     Kind::Picture if files.len() > 1 => tr("Make them… (one PDF for all)"),
                     _ => tr("Make it…"),

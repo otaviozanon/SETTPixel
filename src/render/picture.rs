@@ -5,7 +5,7 @@ use std::path::Path;
 
 use windows::Win32::Foundation::GENERIC_READ;
 use windows::Win32::Graphics::Imaging::{
-    CLSID_WICImagingFactory, GUID_ContainerFormatBmp, GUID_ContainerFormatJpeg, GUID_ContainerFormatPng, GUID_ContainerFormatTiff,
+    CLSID_WICImagingFactory, GUID_ContainerFormatBmp, GUID_ContainerFormatGif, GUID_ContainerFormatJpeg, GUID_ContainerFormatPng, GUID_ContainerFormatTiff,
     GUID_WICPixelFormat24bppBGR, GUID_WICPixelFormat32bppBGRA, GUID_WICPixelFormat32bppPBGRA, WICBitmapEncoderNoCache, IWICBitmapFrameDecode, IWICBitmapSource, IWICImagingFactory, WICBitmapCacheOnLoad,
     WICBitmapDitherTypeNone, WICBitmapInterpolationModeFant, WICBitmapPaletteTypeMedianCut, WICBitmapTransformFlipHorizontal, WICBitmapTransformFlipVertical,
     WICBitmapTransformOptions, WICBitmapTransformRotate0, WICBitmapTransformRotate90, WICBitmapTransformRotate180, WICBitmapTransformRotate270,
@@ -98,6 +98,8 @@ pub enum Format {
     Jpeg,
     Bmp,
     Tiff,
+    Gif,
+    Ico,
 }
 
 impl Format {
@@ -107,12 +109,14 @@ impl Format {
             Format::Jpeg => GUID_ContainerFormatJpeg,
             Format::Bmp => GUID_ContainerFormatBmp,
             Format::Tiff => GUID_ContainerFormatTiff,
+            Format::Gif => GUID_ContainerFormatGif,
+            Format::Ico => unreachable!("ICO wraps PNG bytes below"),
         }
     }
 
     /// Whether see-through parts can be kept.
     fn see_through(self) -> bool {
-        matches!(self, Format::Png | Format::Tiff)
+        matches!(self, Format::Png | Format::Tiff | Format::Ico)
     }
 }
 
@@ -123,8 +127,13 @@ fn on_white(px: &[u8]) -> Vec<u8> {
     px.chunks_exact(4).flat_map(|p| [0, 1, 2].map(|i| p[i].saturating_add(255 - p[3]))).collect()
 }
 
-/// A picture file's bytes from premultiplied BGRA pixels.
+/// A picture file's bytes from premultiplied BGRA pixels. ICO is written as
+/// a one-entry icon holding a PNG (up to 256 px on each side).
 pub fn encode(wic: &IWICImagingFactory, w: u32, h: u32, px: &[u8], to: Format) -> Result<Vec<u8>> {
+    if to == Format::Ico {
+        let png = encode(wic, w, h, px, Format::Png)?;
+        return Ok(ico(png, w, h));
+    }
     unsafe {
         let solid = !to.see_through() || px.chunks_exact(4).all(|p| p[3] == 0xFF);
         let source: IWICBitmapSource = if solid {
@@ -155,6 +164,25 @@ pub fn encode(wic: &IWICImagingFactory, w: u32, h: u32, px: &[u8], to: Format) -
     }
 }
 
+/// A one-picture ICO file: the directory, one entry, then PNG bytes.
+fn ico(png: Vec<u8>, w: u32, h: u32) -> Vec<u8> {
+    let side = |n: u32| if n >= 256 { 0 } else { n as u8 };
+    let mut out = Vec::with_capacity(22 + png.len());
+    out.extend_from_slice(&0u16.to_le_bytes()); // reserved
+    out.extend_from_slice(&1u16.to_le_bytes()); // icon
+    out.extend_from_slice(&1u16.to_le_bytes()); // one image
+    out.push(side(w));
+    out.push(side(h));
+    out.push(0); // palette size
+    out.push(0); // reserved
+    out.extend_from_slice(&1u16.to_le_bytes()); // colour planes
+    out.extend_from_slice(&32u16.to_le_bytes()); // bits per pixel
+    out.extend_from_slice(&(png.len() as u32).to_le_bytes());
+    out.extend_from_slice(&22u32.to_le_bytes());
+    out.extend_from_slice(&png);
+    out
+}
+
 unsafe fn read_all(stream: &IStream) -> Result<Vec<u8>> {
     unsafe {
         let mut about = STATSTG::default();
@@ -180,12 +208,15 @@ mod tests {
         let wic = factory().unwrap();
         // Half see-through red (premultiplied), beside solid blue.
         let px = [0, 0, 128, 128, 255, 0, 0, 255];
-        for f in [Format::Png, Format::Jpeg, Format::Bmp, Format::Tiff] {
+        for f in [Format::Png, Format::Jpeg, Format::Bmp, Format::Tiff, Format::Gif, Format::Ico] {
             let bytes = encode(&wic, 2, 1, &px, f).unwrap();
             let (w, h, back) = crate::render::image::decode_pixels(&bytes, 100).unwrap();
             assert_eq!((w, h), (2, 1), "{f:?}");
             assert_eq!(back[3] < 0xFF, f.see_through(), "{f:?}");
         }
+        let ico_file = encode(&wic, 2, 1, &px, Format::Ico).unwrap();
+        assert_eq!(&ico_file[..6], &[0, 0, 1, 0, 1, 0]);
+        assert_eq!(&ico_file[22..26], b"\x89PNG");
     }
 
     #[test]

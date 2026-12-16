@@ -28,26 +28,28 @@ pub enum Kind {
     Pdf,
     Sheet,
     Slides,
+    Subtitle,
 }
 
 impl Kind {
     /// Converted by Office, or from a PDF.
     pub fn is_document(self) -> bool {
-        !matches!(self, Kind::Picture | Kind::Sound | Kind::Video)
+        matches!(self, Kind::Document | Kind::Sheet | Kind::Slides | Kind::Pdf)
     }
 }
 
 pub const SOUND: [&str; 9] = ["mp3", "m4a", "wav", "flac", "wma", "aac", "ogg", "opus", "amr"];
 pub const VIDEO: [&str; 10] = ["mp4", "mov", "mkv", "avi", "wmv", "webm", "m4v", "3gp", "mts", "mpg"];
 
-pub const DOCUMENT: [&str; 7] = ["docx", "doc", "docm", "dotx", "rtf", "odt", "txt"];
+pub const DOCUMENT: [&str; 8] = ["docx", "doc", "docm", "dotx", "rtf", "odt", "epub", "txt"];
 pub const SHEET: [&str; 6] = ["xlsx", "xls", "xlsm", "xlsb", "ods", "csv"];
 pub const SLIDES: [&str; 6] = ["pptx", "ppt", "pptm", "ppsx", "pps", "odp"];
+pub const SUBTITLE: [&str; 4] = ["srt", "vtt", "ass", "ssa"];
 
 /// Every ending that can be converted.
 pub fn endings() -> impl Iterator<Item = &'static str> {
     let of = |l: &'static [&'static str]| l.iter().copied();
-    of(&picture::ENDINGS).chain(of(&SOUND)).chain(of(&VIDEO)).chain(of(&DOCUMENT)).chain(of(&SHEET)).chain(of(&SLIDES)).chain(["pdf"])
+    of(&picture::ENDINGS).chain(of(&SOUND)).chain(of(&VIDEO)).chain(of(&DOCUMENT)).chain(of(&SHEET)).chain(of(&SLIDES)).chain(of(&SUBTITLE)).chain(["pdf"])
 }
 
 /// What a file can be made into.
@@ -58,6 +60,8 @@ pub enum To {
     Pdf,
     Bmp,
     Tiff,
+    Gif,
+    Ico,
     Mp4,
     /// A smaller film: 720 lines.
     Mp4Small,
@@ -68,10 +72,15 @@ pub enum To {
     Docx,
     Rtf,
     Txt,
+    /// Markdown, plain text with blank lines between paragraphs.
+    Md,
     Xlsx,
     /// A file for each sheet.
     Csv,
     Pptx,
+    Srt,
+    Vtt,
+    Ass,
 }
 
 impl To {
@@ -82,6 +91,8 @@ impl To {
             To::Pdf => "PDF",
             To::Bmp => "BMP",
             To::Tiff => "TIFF",
+            To::Gif => "GIF",
+            To::Ico => "ICO",
             To::Mp4 => "MP4",
             To::Mp4Small => "MP4 720p",
             To::Mp3 => "MP3",
@@ -91,9 +102,13 @@ impl To {
             To::Docx => "Word",
             To::Rtf => "RTF",
             To::Txt => crate::i18n::tr("Text"),
+            To::Md => "Markdown",
             To::Xlsx => "Excel",
             To::Csv => "CSV",
             To::Pptx => "PowerPoint",
+            To::Srt => "SRT",
+            To::Vtt => "VTT",
+            To::Ass => "ASS",
         }
     }
 
@@ -104,6 +119,8 @@ impl To {
             To::Pdf => "pdf",
             To::Bmp => "bmp",
             To::Tiff => "tiff",
+            To::Gif => "gif",
+            To::Ico => "ico",
             To::Mp4 | To::Mp4Small => "mp4",
             To::Mp3 => "mp3",
             To::M4a => "m4a",
@@ -112,9 +129,13 @@ impl To {
             To::Docx => "docx",
             To::Rtf => "rtf",
             To::Txt => "txt",
+            To::Md => "md",
             To::Xlsx => "xlsx",
             To::Csv => "csv",
             To::Pptx => "pptx",
+            To::Srt => "srt",
+            To::Vtt => "vtt",
+            To::Ass => "ass",
         }
     }
 }
@@ -126,7 +147,7 @@ pub fn ending_of(path: &str) -> String {
 pub fn kind_of(path: &str) -> Option<Kind> {
     let e = ending_of(path);
     let e = e.as_str();
-    let kinds: [(&[&str], Kind); 7] = [
+    let kinds: [(&[&str], Kind); 8] = [
         (&picture::ENDINGS, Kind::Picture),
         (&SOUND, Kind::Sound),
         (&VIDEO, Kind::Video),
@@ -134,6 +155,7 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         (&["pdf"], Kind::Pdf),
         (&SHEET, Kind::Sheet),
         (&SLIDES, Kind::Slides),
+        (&SUBTITLE, Kind::Subtitle),
     ];
     kinds.into_iter().find(|(all, _)| all.contains(&e)).map(|(_, k)| k)
 }
@@ -147,18 +169,30 @@ pub fn together(files: &[String]) -> Option<(Kind, Vec<String>)> {
 /// What to offer for `files`, with what is on this PC: not the format they
 /// already have.
 pub fn offers(kind: Kind, files: &[String], engine: Option<Engine>) -> Vec<To> {
-    let all: &[To] = match kind {
-        Kind::Picture => &[To::Png, To::Jpg, To::Pdf, To::Tiff, To::Bmp],
-        Kind::Sound => &[To::Mp3, To::M4a, To::Wav, To::Flac],
-        Kind::Video => &[To::Mp4, To::Mp4Small, To::Mp3, To::Wav],
+    let all: Vec<To> = match kind {
+        Kind::Picture => vec![To::Png, To::Jpg, To::Gif, To::Ico, To::Pdf, To::Tiff, To::Bmp],
+        Kind::Sound => vec![To::Mp3, To::M4a, To::Wav, To::Flac],
+        Kind::Video => vec![To::Mp4, To::Mp4Small, To::M4a, To::Mp3, To::Wav, To::Flac],
+        Kind::Subtitle => vec![To::Srt, To::Vtt, To::Ass],
         // LibreOffice takes a PDF's text for drawings.
-        Kind::Pdf if engine == Some(Engine::Libre) => &[To::Docx, To::Jpg, To::Png],
-        Kind::Pdf if engine.is_some() => &[To::Docx, To::Txt, To::Jpg, To::Png],
-        Kind::Pdf => &[To::Jpg, To::Png],
-        _ if engine.is_none() => &[],
-        Kind::Document => &[To::Pdf, To::Docx, To::Txt, To::Rtf, To::Jpg, To::Png],
-        Kind::Sheet => &[To::Pdf, To::Xlsx, To::Csv],
-        Kind::Slides => &[To::Pdf, To::Pptx, To::Jpg, To::Png],
+        Kind::Pdf if engine == Some(Engine::Libre) => vec![To::Docx, To::Jpg, To::Png],
+        Kind::Pdf if engine.is_some() => vec![To::Docx, To::Txt, To::Jpg, To::Png],
+        Kind::Pdf => vec![To::Jpg, To::Png],
+        Kind::Document => {
+            let mut v = if engine.is_some() { vec![To::Pdf, To::Docx, To::Txt, To::Rtf, To::Jpg, To::Png] } else { Vec::new() };
+            // DOCX, ODT and EPUB text comes out without Office.
+            if files.iter().all(|f| super::doctext::can(f)) {
+                if let Some(at) = v.iter().position(|t| *t == To::Txt) {
+                    v.insert(at + 1, To::Md);
+                } else {
+                    v.extend([To::Txt, To::Md]);
+                }
+            }
+            v
+        }
+        _ if engine.is_none() => Vec::new(),
+        Kind::Sheet => vec![To::Pdf, To::Xlsx, To::Csv],
+        Kind::Slides => vec![To::Pdf, To::Pptx, To::Jpg, To::Png],
     };
     let same = |to: To, file: &str| match ending_of(file).as_str() {
         "jpeg" | "jfif" => to == To::Jpg,
@@ -246,10 +280,16 @@ fn picture_bytes(files: &[String], to: To, stop: &AtomicBool, progress: &dyn Fn(
         To::Jpg | To::Pdf => picture::Format::Jpeg,
         To::Bmp => picture::Format::Bmp,
         To::Tiff => picture::Format::Tiff,
+        To::Gif => picture::Format::Gif,
+        To::Ico => picture::Format::Ico,
         _ => picture::Format::Png,
     };
     let encode = |file: &String| -> Result<Page, String> {
-        let (w, h, px) = read(&wic, file)?;
+        let (w, h, px) = if to == To::Ico {
+            picture::open(&wic, Path::new(file)).and_then(|p| picture::pixels(&wic, &p, 256)).map_err(|e| cannot(UNREADABLE, e))?
+        } else {
+            read(&wic, file)?
+        };
         let jpeg = picture::encode(&wic, w, h, &px, format).map_err(|e| cannot(k!("That picture couldn't be written"), e))?;
         Ok(Page { jpeg, size: (w, h) })
     };
@@ -328,6 +368,20 @@ fn make(files: &[String], kind: Kind, to: To, stop: &AtomicBool, progress: &(dyn
     let first = Path::new(&files[0]);
     let (dir, stem) = first.parent().zip(first.file_stem()).ok_or(crate::i18n::tr("That file has no name"))?;
     let stem = stem.to_string_lossy();
+    if kind == Kind::Subtitle {
+        let part = Unfinished::begin(dir, &format!("{stem}.{}", to.ending())).map_err(|e| cannot(NO_ROOM, e))?;
+        let bytes = super::subtitles::convert(first, to).map_err(|e| cannot(k!("That subtitle couldn't be read"), e))?;
+        std::fs::write(&part.0, bytes).map_err(|e| cannot(NO_ROOM, e))?;
+        let done = part.finish(dir, &stem, to.ending()).map_err(|e| cannot(NO_ROOM, e))?;
+        return Ok(done.to_string_lossy().into_owned());
+    }
+    if kind == Kind::Document && matches!(to, To::Txt | To::Md) && super::doctext::can(&files[0]) {
+        let text = super::doctext::extract(first).map_err(|e| cannot(k!("That document couldn't be read"), e))?;
+        let part = Unfinished::begin(dir, &format!("{stem}.{}", to.ending())).map_err(|e| cannot(NO_ROOM, e))?;
+        std::fs::write(&part.0, text).map_err(|e| cannot(NO_ROOM, e))?;
+        let done = part.finish(dir, &stem, to.ending()).map_err(|e| cannot(NO_ROOM, e))?;
+        return Ok(done.to_string_lossy().into_owned());
+    }
     if kind.is_document() {
         let work = WorkDir::new().map_err(|e| cannot(k!("There is no room to work in"), e))?;
         let made = documents::make(first, kind, to, &work, stop, progress)?;
@@ -460,16 +514,21 @@ mod tests {
         let offers = |k, f: &[&str]| offers(k, &s(f), Some(Engine::Office));
         assert!(!offers(Kind::Picture, &["a.jpeg"]).contains(&To::Jpg));
         assert!(offers(Kind::Picture, &["a.jpeg", "b.png"]).contains(&To::Jpg));
-        assert_eq!(offers(Kind::Document, &["a.docx"]), [To::Pdf, To::Txt, To::Rtf, To::Jpg, To::Png]);
+        assert_eq!(offers(Kind::Document, &["a.docx"]), [To::Pdf, To::Txt, To::Md, To::Rtf, To::Jpg, To::Png]);
         assert!(offers(Kind::Document, &["a.doc"]).contains(&To::Docx));
         let film = offers(Kind::Video, &["a.mp4"]);
         assert!(!film.contains(&To::Mp4) && film.contains(&To::Mp4Small) && film.contains(&To::Mp3));
+        assert!(film.contains(&To::M4a) && film.contains(&To::Flac));
+        assert!(offers(Kind::Picture, &["a.png"]).contains(&To::Gif) && offers(Kind::Picture, &["a.png"]).contains(&To::Ico));
+        assert_eq!(super::offers(Kind::Subtitle, &s(&["a.srt"]), None), [To::Vtt, To::Ass]);
+        assert_eq!(super::offers(Kind::Document, &s(&["a.docx"]), None), [To::Txt, To::Md]);
+        assert_eq!(super::offers(Kind::Document, &s(&["a.doc"]), None), []);
     }
 
     #[test]
     fn without_an_office_only_what_windows_can_do_is_offered() {
         assert_eq!(offers(Kind::Pdf, &s(&["a.pdf"]), None), [To::Jpg, To::Png]);
-        assert!(offers(Kind::Document, &s(&["a.docx"]), None).is_empty());
+        assert!(offers(Kind::Document, &s(&["a.doc"]), None).is_empty());
         assert!(!offers(Kind::Picture, &s(&["a.webp"]), None).is_empty());
         assert!(offers(Kind::Pdf, &s(&["a.pdf"]), Some(Engine::Libre)).contains(&To::Docx));
     }
@@ -559,6 +618,10 @@ mod tests {
         let one = convert(&files, Kind::Picture, To::Pdf, &go, &|_| {}).made;
         assert_eq!(one.len(), 1);
         assert!(std::fs::read(&one[0]).unwrap().windows(8).any(|w| w == b"/Count 2"));
+        let gif = convert(&files, Kind::Picture, To::Gif, &go, &|_| {}).made;
+        assert!(gif.len() == 2 && std::fs::read(&gif[0]).unwrap().starts_with(b"GIF8"));
+        let ico = convert(&files, Kind::Picture, To::Ico, &go, &|_| {}).made;
+        assert!(ico.len() == 2 && std::fs::read(&ico[0]).unwrap().starts_with(&[0, 0, 1, 0]));
         // Stopped: nothing new, and no message.
         // A bad one in the middle: the others are made, and it is named.
         let bad = dir.join("bad.png");

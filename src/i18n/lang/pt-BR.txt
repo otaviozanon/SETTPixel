@@ -573,3 +573,7 @@ Chimes	Sinos
 Soft	Suave
 Timer sound	Som do timer
 Which sound plays when the timer or a Pomodoro phase ends	Qual som toca quando o timer ou uma fase do Pomodoro termina
+TXT and Markdown work without Office	TXT e Markdown funcionam sem Office
+That document couldn't be read	Não foi possível ler esse documento
+That subtitle couldn't be read	Não foi possível ler essa legenda
+{} subtitles	{} legendas

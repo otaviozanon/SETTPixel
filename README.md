@@ -31,6 +31,11 @@ pill with the SETTPixel icon (grey tile, yellow eyes). Point at it and it opens.
   test button in Settings). Calendar quick-add accepts `18h00 cabeleireiro`,
   `cabeleireiro amanhã 9h30`, `sexta 15h`, `em 10 minutos` and the English
   forms.
+- **Converter** (in Tools): pictures to PNG, JPG, GIF, ICO, PDF, TIFF or BMP;
+  sound and video to MP3, M4A, WAV, FLAC (video also MP4 and 720p MP4);
+  subtitles SRT/VTT/ASS/SSA between each other; Word/Excel/PowerPoint/PDF via
+  Office or LibreOffice; DOCX/DOCM/DOTX/ODT/EPUB to TXT or Markdown without
+  Office. Files stay next to the originals and are never overwritten.
 - **Settings**: a controls icon in the top-right corner of the open island (and
   the tray icon) opens the Settings window with orange-titled sections on every
   page, tabs on/off and drag-to-reorder (grip at the left of each shown tab),

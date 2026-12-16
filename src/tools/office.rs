@@ -49,7 +49,7 @@ impl Program {
             Kind::Document | Kind::Pdf => Some(Program::Word),
             Kind::Sheet => Some(Program::Excel),
             Kind::Slides => Some(Program::PowerPoint),
-            Kind::Picture | Kind::Sound | Kind::Video => None,
+            Kind::Picture | Kind::Sound | Kind::Video | Kind::Subtitle => None,
         }
     }
 

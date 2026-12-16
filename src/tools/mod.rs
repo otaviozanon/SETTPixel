@@ -3,6 +3,7 @@
 pub mod capture;
 pub mod choose;
 pub mod convert;
+pub mod doctext;
 pub mod documents;
 pub mod libre;
 pub mod media;
@@ -11,6 +12,7 @@ pub mod pages;
 pub mod panel;
 pub mod pdf;
 pub mod picker;
+pub mod subtitles;
 
 use capture::{Saved, Thumb};
 
