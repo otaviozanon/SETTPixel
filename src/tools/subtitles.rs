@@ -46,7 +46,25 @@ fn decode(bytes: &[u8]) -> String {
         return String::from_utf16_lossy(&units);
     }
     let rest = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
-    String::from_utf8_lossy(rest).into_owned()
+    match std::str::from_utf8(rest) {
+        Ok(text) => text.to_string(),
+        // Legacy subtitle files (especially Portuguese ones) are Windows-1252/ANSI.
+        Err(_) => cp1252(rest),
+    }
+}
+
+/// Windows-1252 bytes as text, for ANSI subtitle files that aren't UTF-8.
+fn cp1252(bytes: &[u8]) -> String {
+    const HIGH: [char; 32] = [
+        '\u{20AC}', '\u{FFFD}', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}',
+        '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '\u{FFFD}', '\u{017D}', '\u{FFFD}',
+        '\u{FFFD}', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}',
+        '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\u{FFFD}', '\u{017E}', '\u{0178}',
+    ];
+    bytes
+        .iter()
+        .map(|&b| if (0x80..0xA0).contains(&b) { HIGH[(b - 0x80) as usize] } else { char::from(b) })
+        .collect()
 }
 
 /// "00:01:02,500", "00:01:02.500" or "01:02.500" as milliseconds.
@@ -303,6 +321,49 @@ mod tests {
         assert_eq!(cues, vec![Cue { start: 1_500, end: 3_250, lines: vec!["Hello".into(), "world, again".into()] }]);
         let ass = write_ass(&cues);
         assert!(ass.contains("Dialogue: 0,0:00:01.50,0:00:03.25,Default,,0,0,0,,Hello\\Nworld, again"));
+    }
+
+    #[test]
+    fn legacy_windows_1252_subtitles_keep_accents() {
+        let text = decode(&[b'O', b'l', 0xE1, b' ', 0x93, b'o', b't', b'i', b'm', b'o', 0x94]);
+        assert_eq!(text, "Ol\u{e1} \u{201c}otimo\u{201d}");
+        let srt = b"1\n00:00:01,000 --> 00:00:02,000\nA\xe7\xe3o\n";
+        let cues = parse_srt(&decode(srt)).unwrap();
+        assert_eq!(cues[0].lines, ["A\u{e7}\u{e3}o"]);
+    }
+
+    /// Real subtitle files from `NP_SUBS`: each one becomes every other
+    /// format, with timing lines and non-empty text.
+    #[test]
+    #[ignore = "needs real subtitles in NP_SUBS"]
+    fn real_subtitles_convert() {
+        use crate::tools::convert::{Kind, To, convert};
+        use std::sync::atomic::AtomicBool;
+        let dir = std::path::PathBuf::from(std::env::var("NP_SUBS").expect("NP_SUBS"));
+        let go = AtomicBool::new(false);
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&dir).expect("NP_SUBS folder").flatten() {
+            let path = entry.path();
+            let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+            if !["srt", "vtt", "ass", "ssa"].contains(&ext.as_str()) {
+                continue;
+            }
+            for to in [To::Srt, To::Vtt, To::Ass] {
+                if to.ending() == ext {
+                    continue;
+                }
+                let files = vec![path.to_string_lossy().into_owned()];
+                let o = convert(&files, Kind::Subtitle, to, &go, &|_| {});
+                assert_eq!((o.made.len(), o.why.as_str()), (1, ""), "{} -> {:?}: {:?}", path.display(), to, path);
+                let out = std::fs::read_to_string(&o.made[0]).unwrap();
+                assert!(out.contains("-->") || out.contains("Dialogue:"), "{:?} -> {:?}: {out}", path, to);
+                assert!(out.lines().count() > 2, "{:?} -> {:?}", path, to);
+                let _ = std::fs::remove_file(&o.made[0]);
+            }
+            println!("{}: ok", path.file_name().unwrap().to_string_lossy());
+            seen += 1;
+        }
+        assert!(seen > 0, "no real subtitle in {}", dir.display());
     }
 
     #[test]

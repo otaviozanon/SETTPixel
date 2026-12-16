@@ -213,7 +213,7 @@ mod tests {
         let there = || std::fs::read_dir(from.parent().unwrap()).unwrap().count();
         let before = there();
         let go = std::sync::Arc::new(AtomicBool::new(false));
-        for to in [To::Mp4Small, To::Mp4, To::Mp3, To::Wav] {
+        for to in [To::Mp4Small, To::Mp4, To::M4a, To::Mp3, To::Wav, To::Flac] {
             let steps = std::sync::atomic::AtomicU32::new(0);
             let t = std::time::Instant::now();
             let o = convert_files(&files, Kind::Video, to, &go, &|_| {

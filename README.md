@@ -4,7 +4,7 @@
 
 # SETTPixel
 
-**A Dynamic Island for Windows 11. One small Rust file, no web view, light on memory.**
+**A Dynamic Island for Windows 11. A small native Rust app, no web view, light on memory.**
 
 </div>
 

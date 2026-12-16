@@ -369,6 +369,26 @@ mod tests {
         assert_eq!(unescape("a &amp; b &#65; &#x42; &nope; x"), "a & b A B &nope; x");
     }
 
+    /// Real files from `NP_DOCS`: every `.docx`, `.docm`, `.dotx`, `.odt`
+    /// and `.epub` in it must give non-empty text.
+    #[test]
+    #[ignore = "needs real documents in NP_DOCS"]
+    fn real_documents_extract_text() {
+        let dir = std::path::PathBuf::from(std::env::var("NP_DOCS").expect("NP_DOCS"));
+        let mut seen = 0;
+        for entry in std::fs::read_dir(&dir).expect("NP_DOCS folder").flatten() {
+            let path = entry.path();
+            if !can(&path.to_string_lossy()) {
+                continue;
+            }
+            let text = extract(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            assert!(!text.trim().is_empty(), "{}", path.display());
+            println!("{}: {} chars", path.file_name().unwrap().to_string_lossy(), text.chars().count());
+            seen += 1;
+        }
+        assert!(seen > 0, "no real document in {}", dir.display());
+    }
+
     #[test]
     fn docx_converts_to_txt_and_md_without_office() {
         use crate::tools::convert::{Kind, To, convert};
