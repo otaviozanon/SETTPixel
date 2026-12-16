@@ -1,5 +1,5 @@
 //! Whether the island should be hidden, slim or normal, and hover dwell.
-//! Pure logic; the Win32 side lives in `app.rs`.
+//! Pure logic; the Win32 side lives in `app/presence.rs`.
 
 use crate::config::{Dodge, Idle, IslandCfg};
 use crate::layout::{RectI, SizeClass};
