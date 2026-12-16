@@ -29,8 +29,9 @@ pill with the SETTPixel icon (grey tile, yellow eyes). Point at it and it opens.
   a one-click Pomodoro (25 min focus / 5 min break by default, both changed in
   Settings, Tabs) and three timer sounds with adjustable volume (bundled WAVs,
   test button in Settings). Calendar quick-add accepts `18h00 cabeleireiro`,
-  `cabeleireiro amanhã 9h30`, `sexta 15h`, `em 10 minutos` and the English
-  forms.
+  `cabeleireiro amanhã 9h30`, `sexta-feira que vem 15h`, `12 de dezembro às
+  18h`, `depois de amanhã 10h`, `ao meio-dia`, `meia-noite`, `em 10 minutos`
+  and the English forms.
 - **Converter** (in Tools): pictures to PNG, JPG, GIF, ICO, PDF, TIFF or BMP;
   sound and video to MP3, M4A, WAV, FLAC (video also MP4 and 720p MP4);
   subtitles SRT/VTT/ASS/SSA between each other; Word/Excel/PowerPoint/PDF via

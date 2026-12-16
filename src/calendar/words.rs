@@ -13,7 +13,7 @@ const DAY_STARTS: u32 = 7;
 const MOST_IN: i64 = 100_000;
 
 /// Words that belong to the time after them.
-const LINKS: [&str; 17] = ["at", "@", "on", "by", "next", "this", "around", "from", "às", "as", "no", "na", "próxima", "proxima", "próximo", "proximo", "dia"];
+const LINKS: [&str; 19] = ["at", "@", "on", "by", "next", "this", "around", "from", "às", "as", "à", "ao", "no", "na", "próxima", "proxima", "próximo", "proximo", "dia"];
 const LEADS: [&str; 8] = [
     "remind me to ",
     "remind me ",
@@ -128,6 +128,8 @@ fn clock(s: &str, led: bool) -> Option<Clock> {
     match s {
         "noon" => return Some(Clock { minute: 12 * 60, either: false }),
         "midnight" => return Some(Clock { minute: DAY_MIN, either: false }),
+        "meio-dia" => return Some(Clock { minute: 12 * 60, either: false }),
+        "meia-noite" => return Some(Clock { minute: DAY_MIN, either: false }),
         _ => {}
     }
     if let Some(c) = ["am", "pm", "a.m", "p.m"].iter().find_map(|half| with_half(s.strip_suffix(half)?, half)) {
@@ -143,11 +145,18 @@ fn clock(s: &str, led: bool) -> Option<Clock> {
 /// The time in the words; the last one counts.
 fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
     for i in (0..w.low.len()).rev().filter(|i| !w.used[*i]).collect::<Vec<_>>() {
-        if let Some(c) = with_half(w.at(i).trim_start_matches('@'), w.at(i + 1)) {
+        let word = w.at(i).trim_start_matches('@');
+        // "meio dia" / "meia noite" written as two words.
+        if (word == "meio" && w.at(i + 1) == "dia") || (word == "meia" && w.at(i + 1) == "noite") {
+            let minute = if word == "meio" { 12 * 60 } else { DAY_MIN };
+            w.take(i, 2);
+            return Some((i, Clock { minute, either: false }));
+        }
+        if let Some(c) = with_half(word, w.at(i + 1)) {
             w.take(i, 2);
             return Some((i, c));
         }
-        if let Some(c) = clock(w.at(i).trim_start_matches('@'), w.at(i).starts_with('@')) {
+        if let Some(c) = clock(word, w.at(i).starts_with('@')) {
             w.take(i, 1);
             return Some((i, c));
         }
@@ -223,12 +232,37 @@ fn next_date(month: u8, day: u8, today: Day) -> Option<Day> {
     (0..=8).map(|y| Day { year: today.year + y, month, day }).find(|d| there(d) && *d >= today)
 }
 
+/// A date in `w` at `m` (month) and `d` (day), taking the whole `n`-word span
+/// from `start` when both are free and valid.
+fn date_pair(w: &mut Words, m: usize, d: usize, start: usize, n: usize, today: Day) -> Option<Day> {
+    let free = (start..start + n).all(|k| !w.used.get(k).is_some_and(|u| *u));
+    if !free {
+        return None;
+    }
+    let month = named(&MONTHS, w.at(m))?;
+    let day = day_number(w.at(d))?;
+    let date = next_date((month % 12) as u8 + 1, day, today)?;
+    w.take(start, n);
+    Some(date)
+}
+
 /// A day in the words. `time`: where the time was found; short names of
 /// weekdays count only next to it ("fri 3pm", not "sun cream").
 fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool)> {
     for i in 0..w.low.len() {
         if w.used[i] {
             continue;
+        }
+        // "depois de amanhã": two days from today, all three words taken.
+        if i >= 2
+            && w.at(i - 2) == "depois"
+            && w.at(i - 1) == "de"
+            && matches!(w.at(i), "amanhã" | "amanha")
+            && !w.used[i - 2]
+            && !w.used[i - 1]
+        {
+            w.take(i - 2, 3);
+            return Some((Day::from_number(today.number() + 2), false));
         }
         let ahead = match w.at(i) {
             "today" | "hoje" => Some((0, false)),
@@ -251,15 +285,18 @@ fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool
         };
         if let Some(n) = day {
             let on = (n as i64 - i64::from(today.weekday())).rem_euclid(7);
-            w.take(i, 1);
+            // "sexta-feira que vem" also marks "que vem" as part of the day.
+            let follows = w.at(i + 1) == "que" && w.at(i + 2) == "vem";
+            w.take(i, if follows { 3 } else { 1 });
             // "Next" and a day is never today.
             return Some((Day::from_number(today.number() + if on == 0 { 7 } else { on }), false));
         }
-        for (m, d) in [(i, i + 1), (i + 1, i)] {
-            let free = !w.used.get(m).is_none_or(|u| *u) && !w.used.get(d).is_none_or(|u| *u);
-            if let (true, Some(month), Some(day)) = (free, named(&MONTHS, w.at(m)), day_number(w.at(d))) {
-                let date = next_date((month % 12) as u8 + 1, day, today)?;
-                w.take(i, 2);
+        if let Some(date) = date_pair(w, i, i + 1, i, 2, today).or_else(|| date_pair(w, i + 1, i, i, 2, today)) {
+            return Some((date, false));
+        }
+        // Portuguese writes dates as "12 de dezembro".
+        if matches!(w.at(i + 1), "de" | "of") {
+            if let Some(date) = date_pair(w, i + 2, i, i, 3, today).or_else(|| date_pair(w, i, i + 2, i, 3, today)) {
                 return Some((date, false));
             }
         }
@@ -367,6 +404,15 @@ mod tests {
         assert_eq!(got("cabeleireiro dia 12 dez 10h"), is("Cabeleireiro", 5, "10:00"));
         assert_eq!(got("cabeleireiro em 10 minutos"), is("Cabeleireiro", 0, "14:15"));
         assert_eq!(got("cabeleireiro em meia hora"), is("Cabeleireiro", 0, "14:35"));
+        assert_eq!(got("cabeleireiro 12 de dezembro"), is("Cabeleireiro", 5, "9:00"));
+        assert_eq!(got("cabeleireiro 12 de dezembro às 18h"), is("Cabeleireiro", 5, "18:00"));
+        assert_eq!(got("cabeleireiro dia 12 de dezembro 10h"), is("Cabeleireiro", 5, "10:00"));
+        assert_eq!(got("cabeleireiro sexta-feira que vem 15h"), is("Cabeleireiro", 4, "15:00"));
+        assert_eq!(got("cabeleireiro depois de amanhã 10h"), is("Cabeleireiro", 2, "10:00"));
+        assert_eq!(got("almoço amanhã ao meio-dia"), is("Almoço", 1, "12:00"));
+        assert_eq!(got("almoço amanhã meio dia"), is("Almoço", 1, "12:00"));
+        assert_eq!(got("festa meia-noite"), is("Festa", 1, "0:00"));
+        assert_eq!(got("festa meia noite"), is("Festa", 1, "0:00"));
     }
 
     #[test]
