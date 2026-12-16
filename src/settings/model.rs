@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use crate::config::{Backdrop, Rgba, Config, Dodge, FollowMode, Idle, PANELS, Shape, with_panel};
+use crate::config::{Config, Dodge, FollowMode, Idle, PANELS, Rgba, Shape, with_panel};
 use crate::i18n::Lang;
 use crate::layout::{OPEN_WIDTH_MIN, SLIM_H_MAX, SLIM_H_MIN};
 use crate::panels::PanelId;
@@ -58,13 +58,6 @@ pub struct Row {
     pub control: Control,
     /// Starts a new card, apart from the rows above.
     pub apart: bool,
-}
-
-impl Row {
-    /// The same row, at the top of a card of its own.
-    fn apart(self) -> Row {
-        Row { apart: true, ..self }
-    }
 }
 
 impl Control {
@@ -431,11 +424,6 @@ pub fn languages() -> Vec<(&'static str, &'static str)> {
 /// Which of `languages` is chosen: an unknown value follows Windows.
 pub fn chosen_language(value: &str) -> &'static str {
     Lang::from_code(value).map_or(crate::i18n::SYSTEM, Lang::code)
-}
-
-/// Is this theme a glass (see-through) one, for its preview card.
-pub fn is_glass(b: Backdrop) -> bool {
-    b == Backdrop::Glass
 }
 
 #[cfg(test)]

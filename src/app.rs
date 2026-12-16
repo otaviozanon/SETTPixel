@@ -5,21 +5,23 @@
 //! poll watches the cursor and opens the island after it rests there for
 //! `hover_delay_ms`. The open island takes mouse input normally.
 
+mod popups;
+mod timers;
+
 use std::sync::mpsc::Receiver;
 
 use windows::Foundation::Numerics::Vector2;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::SystemInformation::GetTickCount64;
 use windows::Win32::UI::Input::Ime::{GCS_COMPSTR, GCS_RESULTSTR, IME_COMPOSITION_STRING, ISC_SHOWUICOMPOSITIONWINDOW, ImmGetCompositionStringW, ImmGetContext, ImmReleaseContext};
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK, VK_LWIN};
-use windows::Win32::UI::Shell::ShellExecuteW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent, VIRTUAL_KEY, VK_BACK};
 use windows::Win32::UI::WindowsAndMessaging::{
     GetCursorPos, HWND_TOPMOST, KillTimer, PostMessageW, RegisterWindowMessageW, SW_HIDE, SW_SHOWNOACTIVATE,
-    SPI_SETDESKWALLPAPER, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
+    SPI_SETDESKWALLPAPER, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetTimer, SetWindowPos, ShowWindow, WM_CAPTURECHANGED, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WM_LBUTTONDOWN,
     WM_LBUTTONUP,
     DefWindowProcW, WM_CHAR, WM_CLIPBOARDUPDATE, WM_IME_COMPOSITION, WM_IME_ENDCOMPOSITION, WM_IME_SETCONTEXT, WM_IME_STARTCOMPOSITION, WM_CLOSE, WM_HOTKEY, WM_KEYDOWN, WM_MOUSEMOVE, WM_SYSCHAR, WM_SYSKEYUP, WM_MOUSEWHEEL, WM_MOUSEHWHEEL, WM_RBUTTONUP, WM_TIMER,
 };
-use windows::core::{HSTRING, Result, w};
+use windows::core::{Result, w};
 
 use crate::i18n::{tr, trf};
 use crate::config::{self, Config, ConfigHolder, Dodge, FollowMode, Rgba};
@@ -49,64 +51,23 @@ use crate::update::{self, Finished, Status};
 use crate::window::tray::{Tray, TrayCommand};
 use crate::window::hotkeys::{Hotkeys, JOBS, Job, Refused};
 use crate::window::{foreground, overlay};
+use self::timers::*;
 
 /// How strong the highlight under the pointer is (alpha of the text colour).
 const HOVER_ALPHA: u8 = 0x1C;
 
-const TIMER_COLLAPSE: usize = 1;
-const TIMER_POLL: usize = 2;
-const TIMER_POPUP: usize = 3;
-/// Twice a second while the open panel shows something that moves (seek bar, lyrics).
-const TIMER_TICK: usize = 4;
-/// Waits after a clipboard change before reading it, so the copying app
-/// can finish writing (reading at once makes its write fail).
-const TIMER_CLIP: usize = 5;
-const CLIP_SETTLE_MS: u32 = 150;
-/// Windows' volume popup can come a little after ours.
-const OSD_AWAY_MS: u64 = 2500;
-/// The idle island's clock moves on.
-const TIMER_IDLE: usize = 6;
-/// Now and then, with "Change every day" on: is there a new wallpaper?
-const TIMER_DAILY: usize = 7;
-/// The island closes before a screenshot asked for in it.
-const TIMER_SHOT: usize = 9;
-const SHOT_WAIT_MS: u32 = 450;
 const GLYPH_UPDATE: char = '\u{E896}';
-const GLYPH_BELL_OFF: char = '\u{E7ED}';
-/// Windows have settled after another one came to the front.
-const TIMER_SETTLE: usize = 11;
-const SETTLE_MS: u32 = 400;
-/// A browser can finish going fullscreen late: look again a few times after
-/// each window event, then rest.
-const TIMER_RECHECK: usize = 12;
-const RECHECK_MS: u32 = 500;
-const RECHECK_LOOKS: u32 = 6;
-/// Asks again for keys another program had.
-const TIMER_KEYS: usize = 10;
-/// A second look at the work area: Windows can finish moving it a little later.
-const TIMER_AREA: usize = 13;
-/// Windows has changed its colours: a look at the accent once they have settled.
-const TIMER_ACCENT: usize = 15;
-const ACCENT_WAIT_MS: u32 = 300;
-/// A turn of the wheel is spread over frames, a frame every this long (ms).
-/// The timer runs only while a turn is still being given out.
-const TIMER_SCROLL: usize = 14;
-const SCROLL_FRAME_MS: u32 = 16;
 /// The pointer moving over a scrolling tab wakes its bar this often at most (ms).
 const BAR_WAKE_MS: u64 = 500;
 /// How much of what is left of a wheel turn each frame takes.
 const SCROLL_EASE: f32 = 0.3;
 /// Below this much of a notch (of 120) left, the rest goes at once.
 const SCROLL_REST: f32 = 6.0;
-const AREA_AGAIN_MS: u32 = 400;
 /// Room between a bar along the top and the island below it (DIP): more
 /// than a dock grows under the pointer.
 const BAR_CLEAR_DIP: f32 = 6.0;
 /// How far below such a bar the closed island catches the pointer (DIP).
 const BAR_CATCH_DIP: f32 = 30.0;
-const DAILY_MS: u32 = 30 * 60_000;
-/// The idle island while a timer runs.
-const COUNTDOWN_MS: u32 = 1000;
 /// The idle island's text (DIP), and the gap between time and day.
 const IDLE_TEXT: f32 = 12.5;
 const IDLE_GAP: f32 = 8.0;
@@ -123,10 +84,6 @@ const LIVE_BARS_H: f32 = 14.0;
 const LIVE_PAD: f32 = 7.0;
 const WM_INPUT: u32 = 0x00FF;
 const WM_POWERBROADCAST: u32 = 0x0218;
-/// Cursor poll while the island is visible: hover dwell and monitor follow.
-const POLL_MS: u32 = 100;
-/// Faster cursor poll while the closed icon's eyes follow the pointer.
-const EYE_POLL_MS: u32 = 33;
 /// Beyond this far from the icon's middle (DIP), the eyes look that way fully.
 const EYE_REACH_DIP: f32 = 90.0;
 /// From Win32_UI_Controls; defined here to avoid pulling in that whole feature.
@@ -827,82 +784,6 @@ impl App {
         unsafe { GetTickCount64() }
     }
 
-    /// Queues a popup and shows it unless the island is open, hidden or paused.
-    fn push_popup(&mut self, k: PopupKind) {
-        if self.paused || self.presence == Presence::Hidden || self.size == SizeClass::Expanded {
-            if k.can_wait() {
-                self.waiting.push(k);
-            }
-            return;
-        }
-        let dur = self.cfg.current.popups.duration_ms as u64;
-        if k.doubles_windows() {
-            popup::osd::keep_away(dur.max(OSD_AWAY_MS));
-        }
-        self.popups.push(k, Self::now_ms(), dur);
-        self.show_current_popup();
-    }
-
-    /// The island can be seen again, closed: what has waited for that.
-    fn show_waiting(&mut self) {
-        for k in std::mem::take(&mut self.waiting) {
-            self.push_popup(k);
-        }
-    }
-
-    /// Shows the current popup (growing into popup size if needed) or, when
-    /// none is left, returns to the closed island (or opens it if hovered).
-    fn show_current_popup(&mut self) {
-        let now = Self::now_ms();
-        let current = self.popups.current(now);
-        let showing = current.map(PopupKind::size);
-        if self.size != SizeClass::Expanded {
-            overlay::set_click_through(self.hwnd(), true);
-        }
-        let Some(size) = showing else {
-            unsafe {
-                let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
-            }
-            if self.size.is_popup() {
-                if self.cursor_inside() {
-                    self.expand();
-                } else {
-                    self.close_popup();
-                }
-            }
-            return;
-        };
-        if self.size != size {
-            let _ = self.visual.set_content_opacity(0.0);
-            let _ = self.visual.set_bars(None);
-            // A shrink (from the music's wider island) would show the popup at
-            // its old place, on the left, until the shape settled.
-            self.visual.snap_content_next_shape();
-            if let Err(e) = self.place(size, true) {
-                log::debug(&format!("popup place failed: {e}"));
-                return;
-            }
-            self.redraw();
-            let _ = self.visual.fade_content(1.0, FADE_IN_MS, FADE_IN_DELAY_MS);
-        } else {
-            self.redraw();
-        }
-        if let Some(deadline) = self.popups.deadline() {
-            let wait = deadline.saturating_sub(now).max(1) as u32;
-            unsafe {
-                SetTimer(Some(self.hwnd()), TIMER_POPUP, wait, None);
-            }
-        }
-    }
-
-    /// Back to the closed island from a popup.
-    fn close_popup(&mut self) {
-        let _ = self.visual.fade_content(0.0, FADE_OUT_MS, 0);
-        if let Err(e) = self.place(self.rest_size(), true) {
-            log::debug(&format!("popup close failed: {e}"));
-        }
-    }
-
     fn hwnd(&self) -> HWND {
         self.tx.hwnd()
     }
@@ -1288,11 +1169,7 @@ impl App {
             return;
         }
         self.tab_slide = TabSlide::default();
-        // Reminders behind the one showing come once it is closed again.
-        self.waiting.extend(self.popups.clear());
-        unsafe {
-            let _ = KillTimer(Some(self.hwnd()), TIMER_POPUP);
-        }
+        self.hold_popups_for_open();
         overlay::set_click_through(self.hwnd(), false);
         let _ = self.visual.set_content_opacity(0.0);
         let _ = self.visual.set_bars(None);
@@ -1339,26 +1216,6 @@ impl App {
 
     /// The dock's battery was clicked: the notch's Quick Controls, or
     /// Windows' own quick settings when the notch can't show them.
-    fn open_controls(&mut self) {
-        let tab = self.panels.iter().position(|p| p.id() == PanelId::Controls);
-        let can = tab.is_some() && !self.paused && self.presence != Presence::Hidden;
-        let open = self.size == SizeClass::Expanded;
-        match (controls_action(can), tab) {
-            // A second click closes it, like Windows' own quick settings.
-            (ControlsAction::Notch, Some(idx)) if open && self.active == idx => self.collapse(),
-            (ControlsAction::Notch, Some(_)) if open => self.select_tab(PanelId::Controls),
-            (ControlsAction::Notch, Some(idx)) => {
-                // Collapsed: open straight onto the tab (expand opens it).
-                self.active = idx;
-                self.expand();
-                if self.size == SizeClass::Expanded {
-                    self.held_until = Some(unsafe { GetTickCount64() } + DOCK_HOLD_MS);
-                }
-            }
-            _ => crate::controls::system::send_keys(&[VK_LWIN.0, u16::from(b'A')]),
-        }
-    }
-
     /// Opened by the pointer: the calendar instead of an empty Music tab.
     fn pick_first_tab(&mut self) {
         let at = |id| self.panels.iter().position(|p| p.id() == id);
@@ -2104,57 +1961,7 @@ impl App {
                 }
                 Some(LRESULT(0))
             }
-            WM_TIMER if wparam.0 == TIMER_ACCENT => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_ACCENT);
-                }
-                self.follow_windows_accent();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_SCROLL => {
-                self.scroll_step();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_AREA => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_AREA);
-                }
-                self.follow_work_area();
-                None
-            }
-            WM_TIMER if wparam.0 == TIMER_IDLE => {
-                // The next minute (redrawing sets the timer again).
-                self.redraw();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_RECHECK => {
-                self.recheck_looks = self.recheck_looks.saturating_sub(1);
-                if self.recheck_looks == 0 {
-                    unsafe {
-                        let _ = KillTimer(Some(self.hwnd()), TIMER_RECHECK);
-                    }
-                }
-                self.on_foreground();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_SETTLE => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_SETTLE);
-                }
-                self.on_foreground();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_DAILY => {
-                self.route_to_panels(&AppEvent::DailyWallpaper);
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_CLIP => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_CLIP);
-                }
-                self.route_to_panels(&AppEvent::ClipboardChanged);
-                Some(LRESULT(0))
-            }
+            WM_TIMER => self.on_timer(wparam.0),
             WM_CHAR if self.size == SizeClass::Expanded => {
                 let c = joined(&mut self.half_char, wparam.0 as u16);
                 if c.is_some_and(|c| self.with_active(|p, ctx| p.on_char(c, ctx))) {
@@ -2201,17 +2008,6 @@ impl App {
             WM_CLOSE => {
                 // Alt+F4 while typing in the island.
                 self.collapse();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_KEYS => {
-                self.update_hotkeys();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_SHOT => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_SHOT);
-                }
-                self.take_shot(self.shot_whole);
                 Some(LRESULT(0))
             }
             WM_HOTKEY => {
@@ -2345,24 +2141,6 @@ impl App {
                 self.schedule_collapse();
                 Some(LRESULT(0))
             }
-            WM_TIMER if wparam.0 == TIMER_COLLAPSE => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_COLLAPSE);
-                }
-                self.collapse_pending = false;
-                if self.tab_drag.is_none() && self.bar_drag.is_none() && !self.cursor_inside() && !self.panels[self.active].holds_open() {
-                    self.collapse();
-                }
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_POLL => {
-                self.on_poll();
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_POPUP => {
-                self.show_current_popup();
-                Some(LRESULT(0))
-            }
             WM_INPUT => {
                 if let Some(on) = sources::caps_lock_from_raw_input(lparam) {
                     self.on_event(AppEvent::CapsLock(on));
@@ -2442,12 +2220,6 @@ impl App {
                 }
                 let (x, y) = self.island_px(lparam);
                 self.on_click(x, y);
-                Some(LRESULT(0))
-            }
-            WM_TIMER if wparam.0 == TIMER_TICK => {
-                if self.size == SizeClass::Expanded {
-                    self.redraw();
-                }
                 Some(LRESULT(0))
             }
             WM_APP_TRAY => {
@@ -2532,16 +2304,6 @@ fn choose_monitor(cfg: &Config) -> Option<MonitorInfo> {
 }
 
 /// Opens config.toml in the default editor, creating an empty one if missing.
-fn open_settings_file() {
-    let path = config::config_path();
-    if !path.exists() {
-        let _ = std::fs::write(&path, "# SETTPixel settings. Empty = all defaults. See README for every option.\n");
-    }
-    unsafe {
-        ShellExecuteW(None, w!("open"), &HSTRING::from(path.as_os_str()), None, None, SW_SHOWNORMAL);
-    }
-}
-
 /// `WM_SETTINGCHANGE` says "ImmersiveColorSet" when Windows' colours change.
 fn colours_changed(lparam: LPARAM) -> bool {
     if lparam.0 == 0 {
@@ -2580,20 +2342,6 @@ fn first_tab(active: usize, music: Option<usize>, calendar: Option<usize>, playi
         (Some(m), Some(c)) if active == c && playing && stood_in => (m, false),
         _ => (active, stood_in),
     }
-}
-
-/// What a click on the dock's battery opens.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum ControlsAction {
-    /// The notch, on its Quick Controls tab.
-    Notch,
-    /// Windows' quick settings (Win+A).
-    WindowsQuickSettings,
-}
-
-/// `notch_can`: the notch has its Quick Controls tab and can open now.
-fn controls_action(notch_can: bool) -> ControlsAction {
-    if notch_can { ControlsAction::Notch } else { ControlsAction::WindowsQuickSettings }
 }
 
 /// The music's colour the island takes (`[music] tint`): closed only, so

@@ -1,28 +1,38 @@
 #![windows_subsystem = "windows"]
-// Modules are wired up task by task; remove this allow in Task 17.
-#![allow(dead_code)]
 
 #[macro_use]
+#[allow(dead_code)] // leftovers from removed upstream features
 mod i18n;
 mod ai;
 mod app;
 mod appbar;
 mod autostart;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod calendar;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod clipboard;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod clock;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod controls;
 mod notes;
 mod config;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod events;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod icons;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod kept;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod layout;
 mod log;
 mod monitors;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod music;
 mod net;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod panels;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod proc;
 mod settings;
 mod shell;
@@ -32,14 +42,19 @@ mod sound;
 mod support;
 mod popups;
 mod presence;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod render;
 mod search;
 mod todo;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod tools;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod ui;
 mod update;
 mod wallpaper;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod widgets;
+#[allow(dead_code)] // leftovers from removed upstream features
 mod window;
 
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, LPARAM, WPARAM};

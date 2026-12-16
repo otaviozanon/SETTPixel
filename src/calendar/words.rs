@@ -13,11 +13,34 @@ const DAY_STARTS: u32 = 7;
 const MOST_IN: i64 = 100_000;
 
 /// Words that belong to the time after them.
-const LINKS: [&str; 8] = ["at", "@", "on", "by", "next", "this", "around", "from"];
-const LEADS: [&str; 3] = ["remind me to ", "remind me ", "reminder "];
+const LINKS: [&str; 17] = ["at", "@", "on", "by", "next", "this", "around", "from", "às", "as", "no", "na", "próxima", "proxima", "próximo", "proximo", "dia"];
+const LEADS: [&str; 8] = [
+    "remind me to ",
+    "remind me ",
+    "reminder ",
+    "me lembra de ",
+    "me lembra ",
+    "me lembre de ",
+    "lembrar de ",
+    "lembrete de ",
+];
 
 const WEEKDAYS: [&str; 7] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-const MONTHS: [&str; 12] = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/// Portuguese weekdays, in the same order as `WEEKDAYS`: full names and
+/// the usual three-letter abbreviations.
+const WEEKDAYS_PT: [&[&str]; 7] = [
+    &["segunda", "segunda-feira", "seg"],
+    &["terça", "terça-feira", "terca"],
+    &["quarta", "quarta-feira", "qua"],
+    &["quinta", "quinta-feira", "qui"],
+    &["sexta", "sexta-feira", "sex"],
+    &["sábado", "sabado", "sab"],
+    &["domingo", "dom"],
+];
+const MONTHS: [&str; 24] = [
+    "january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+];
 
 /// Why there is no reminder in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,7 +123,7 @@ fn with_half(s: &str, half: &str) -> Option<Clock> {
     Some(Clock { minute: i64::from((h % 12 + late) * 60 + m), either: false })
 }
 
-/// `s` is a time by itself; `led`: after "at", where less will do.
+/// `s` is a time by itself; `led`: after "at"/"às", where less will do.
 fn clock(s: &str, led: bool) -> Option<Clock> {
     match s {
         "noon" => return Some(Clock { minute: 12 * 60, either: false }),
@@ -145,11 +168,15 @@ fn find_clock(w: &mut Words) -> Option<(usize, Clock)> {
 /// "in 10 minutes", "in 2h", "in half an hour", "in 3 days": minutes from now.
 fn find_in(w: &mut Words) -> Option<i64> {
     for i in 0..w.low.len().saturating_sub(1) {
-        if w.at(i) != "in" {
+        if !matches!(w.at(i), "in" | "em") {
             continue;
         }
         if w.at(i + 1) == "half" && w.at(i + 2) == "an" && w.at(i + 3) == "hour" {
             w.take(i, 4);
+            return Some(30);
+        }
+        if w.at(i + 1) == "meia" && w.at(i + 2) == "hora" {
+            w.take(i, 3);
             return Some(30);
         }
         let (number, unit) = w.at(i + 1).split_at(w.at(i + 1).find(|c: char| !c.is_ascii_digit()).unwrap_or(w.at(i + 1).len()));
@@ -160,10 +187,10 @@ fn find_in(w: &mut Words) -> Option<i64> {
             (n, unit) => (n.parse().unwrap_or(0), unit, 2),
         };
         let each = match unit {
-            "m" | "min" | "mins" | "minute" | "minutes" => 1,
-            "h" | "hr" | "hrs" | "hour" | "hours" => 60,
-            "d" | "day" | "days" => DAY_MIN,
-            "week" | "weeks" => 7 * DAY_MIN,
+            "m" | "min" | "mins" | "minute" | "minutes" | "minuto" | "minutos" => 1,
+            "h" | "hr" | "hrs" | "hour" | "hours" | "hora" | "horas" => 60,
+            "d" | "day" | "days" | "dia" | "dias" => DAY_MIN,
+            "week" | "weeks" | "semana" | "semanas" => 7 * DAY_MIN,
             _ => continue,
         };
         if (1..=MOST_IN).contains(&n) {
@@ -177,6 +204,11 @@ fn find_in(w: &mut Words) -> Option<i64> {
 /// The place in `names` of `s`, written out or as its first letters.
 fn named(names: &[&str], s: &str) -> Option<usize> {
     names.iter().position(|n| *n == s || (s.len() >= 3 && s.len() <= 4 && n.starts_with(s)))
+}
+
+/// Whether `s` is a full Portuguese weekday name (not an abbreviation).
+fn full_pt(s: &str) -> bool {
+    WEEKDAYS_PT.iter().any(|names| names.contains(&s))
 }
 
 /// 1..=31 out of "12", "12th", "3rd".
@@ -199,9 +231,9 @@ fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool
             continue;
         }
         let ahead = match w.at(i) {
-            "today" => Some((0, false)),
+            "today" | "hoje" => Some((0, false)),
             "tonight" => Some((0, true)),
-            "tomorrow" | "tmrw" | "tmr" => Some((1, false)),
+            "tomorrow" | "tmrw" | "tmr" | "amanhã" | "amanha" => Some((1, false)),
             _ => None,
         };
         if let Some((n, tonight)) = ahead {
@@ -209,8 +241,15 @@ fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool
             return Some((Day::from_number(today.number() + n), tonight));
         }
         let by_time = time.is_some_and(|_| (i > 0 && w.used[i - 1]) || w.used.get(i + 1) == Some(&true));
-        let led = matches!(w.before(i), "on" | "next" | "this" | "by");
-        if let Some(n) = named(&WEEKDAYS, w.at(i)).filter(|n| WEEKDAYS[*n] == w.at(i) || by_time || led) {
+        let led = matches!(w.before(i), "on" | "next" | "this" | "by" | "próxima" | "proxima" | "próximo" | "proximo");
+        let day = {
+            let short = w.at(i).trim_end_matches("-feira");
+            let pt = WEEKDAYS_PT.iter().position(|names| names.contains(&short) || (short.len() >= 3 && short.len() <= 4 && names.iter().any(|n| n.starts_with(short))));
+            let week = named(&WEEKDAYS, w.at(i)).or(pt);
+            let full = WEEKDAYS.get(week.unwrap_or(7)).is_some_and(|n| *n == w.at(i)) || full_pt(short);
+            week.filter(|_| full || by_time || led)
+        };
+        if let Some(n) = day {
             let on = (n as i64 - i64::from(today.weekday())).rem_euclid(7);
             w.take(i, 1);
             // "Next" and a day is never today.
@@ -219,7 +258,7 @@ fn find_day(w: &mut Words, time: Option<usize>, today: Day) -> Option<(Day, bool
         for (m, d) in [(i, i + 1), (i + 1, i)] {
             let free = !w.used.get(m).is_none_or(|u| *u) && !w.used.get(d).is_none_or(|u| *u);
             if let (true, Some(month), Some(day)) = (free, named(&MONTHS, w.at(m)), day_number(w.at(d))) {
-                let date = next_date(month as u8 + 1, day, today)?;
+                let date = next_date((month % 12) as u8 + 1, day, today)?;
                 w.take(i, 2);
                 return Some((date, false));
             }
@@ -316,6 +355,18 @@ mod tests {
         assert_eq!(got("cabeleireiro 18h"), is("Cabeleireiro", 0, "18:00"));
         assert_eq!(got("cabeleireiro tomorrow 9h30"), is("Cabeleireiro", 1, "9:30"));
         assert_eq!(read("25h cabeleireiro", TODAY, now()), Err(Why::NoTime));
+    }
+
+    #[test]
+    fn portuguese_words_work() {
+        assert_eq!(got("cabeleireiro hoje às 18h"), is("Cabeleireiro", 0, "18:00"));
+        assert_eq!(got("cabeleireiro as 18h30"), is("Cabeleireiro", 0, "18:30"));
+        assert_eq!(got("me lembra de cabeleireiro amanhã 9h30"), is("Cabeleireiro", 1, "9:30"));
+        assert_eq!(got("cabeleireiro sexta 15h"), is("Cabeleireiro", 4, "15:00"));
+        assert_eq!(got("cabeleireiro próxima segunda 10h"), is("Cabeleireiro", 7, "10:00"));
+        assert_eq!(got("cabeleireiro dia 12 dez 10h"), is("Cabeleireiro", 5, "10:00"));
+        assert_eq!(got("cabeleireiro em 10 minutos"), is("Cabeleireiro", 0, "14:15"));
+        assert_eq!(got("cabeleireiro em meia hora"), is("Cabeleireiro", 0, "14:35"));
     }
 
     #[test]

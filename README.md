@@ -25,13 +25,17 @@ pill with the SETTPixel icon (grey tile, yellow eyes). Point at it and it opens.
   gone, Wi-Fi joined/left, timer, reminders, tool notices, errors.
 - **Tabs**: Music, AI, Calendar, Todo, Notes, Widgets, Wallpapers, Search, Tools,
   File shelf, Clipboard, Quick Controls. Each can be switched off. Widgets has
-  weather and a timer with quick choices, Apple-style minute/second wheels and
+  weather and a timer with quick choices, Apple-style minute/second wheels,
   a one-click Pomodoro (25 min focus / 5 min break by default, both changed in
-  Settings, Tabs).
+  Settings, Tabs) and three timer sounds with adjustable volume (bundled WAVs,
+  test button in Settings). Calendar quick-add accepts `18h00 cabeleireiro`,
+  `cabeleireiro amanhã 9h30`, `sexta 15h`, `em 10 minutos` and the English
+  forms.
 - **Settings**: a controls icon in the top-right corner of the open island (and
-  the tray icon) opens the Settings window with tabs on/off and drag-to-reorder
-  (grip at the left of each shown tab), themes, shortcuts, calendars, language
-  (English, Português do Brasil) and updates.
+  the tray icon) opens the Settings window with orange-titled sections on every
+  page, tabs on/off and drag-to-reorder (grip at the left of each shown tab),
+  themes, shortcuts, calendars, language (English, Português do Brasil) and
+  updates.
 - **Updater**: signed GitHub release feed, checked and installed from Settings.
 
 Removed from the upstream fork: task manager, screen time, notifications, file
@@ -44,8 +48,14 @@ Needs Rust with the Visual Studio C++ build tools.
 
 ```powershell
 cargo test
-cargo build --release
+.\scripts\build.ps1
 ```
+
+`build.ps1` runs the tests, moves a running/locked exe aside and builds
+`target\release\SETTPixel.exe` for local testing. `release.ps1 -Version x.y.z`
+builds and signs the update files and portable zip. The timer chimes live in
+`res/sounds` and are regenerated with `python scripts/make-sounds.py`. Run the
+checklist in `scripts/smoke-test.md` after UI changes.
 
 The app is `target\release\SETTPixel.exe`. Settings live in `data\config.toml`
 next to the exe. Renamed to `SETTPixel-Setup.exe`, the same exe installs,

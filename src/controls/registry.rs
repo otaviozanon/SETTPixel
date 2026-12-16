@@ -25,10 +25,3 @@ fn write(key: PCWSTR, name: PCWSTR, kind: REG_VALUE_TYPE, v: &[u8]) -> Result<()
     r.ok().map_err(|e| e.message().to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use windows::Win32::System::Registry::{RRF_RT_ANY, RegDeleteTreeW, RegGetValueW};
-    use windows::core::w;
-
-}
