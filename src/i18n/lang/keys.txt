@@ -1,0 +1,575 @@
++{} more
+1 event
+A note before events
+AI
+AI apps on this PC, a website, or any program
+About this PC
+Accessibility
+Activation
+Add a reminder, e.g. Meeting 15:30
+Add a task, e.g. Pay rent friday
+Add a time, like 6pm or tomorrow
+Add your own
+Airplane mode
+All
+All day
+Alt+Space
+Anime
+App
+Appearance
+Apps not kept
+Apps show up here once they play something.
+Apps, Windows settings and your files, by name
+Area
+Assistants
+Auto
+Automatic
+Back to focus for {} min
+Background
+Behaviour
+Black
+Bluetooth
+Bluetooth and devices
+Bluetooth devices
+Bluetooth devices disconnecting
+Bluetooth is off
+Break finished
+Break for {} min
+Brightness
+Brightness can't be changed on this screen
+Built-in screen
+Busy
+Calendar
+Calendars
+Calm
+Camera
+Cancel
+Caps Lock
+Cast
+Change
+Changing…
+Check for updates
+Checking the link…
+Chimes
+Choose files
+City
+Clear
+Clear sky
+Clear unpinned?
+Click one to show or hide it in the AI tab
+Click to add
+Clicking an item also pastes it where you were typing
+Clipboard
+Clipboard history
+Clipboard history, screenshots and wallpapers
+Clipboard settings
+Clock
+Clock while music plays
+Close
+Close after leaving
+Closed corners
+Closed height
+Closed island
+Closed width
+Cloudy
+Color filters
+Colors
+Colours
+Colours of the island
+Connect
+Connected
+Connected, secured
+Convert
+Convert files
+Converted
+Copied, and kept in the Tools tab
+Copy
+Copy screenshots
+Copy text, links, pictures or files and they show up here
+Copy the ICS link, then press Paste link.
+Copy the link, then press Paste link.
+Copy “Secret address in iCal format”, then press Paste link.
+Couldn't be opened
+Couldn't keep a copy of your own wallpaper, so nothing was changed
+Couldn't save the picture
+Couldn't save the picture: {}
+Ctrl+Print Screen
+Ctrl+Shift+S
+Ctrl+Space
+Daily
+Data
+Data & about
+Data folder
+Data usage
+Date and time
+Default apps
+Delete it?
+Delete settings and history too
+Devices
+Disconnect
+Disconnected
+Display
+Drag all
+Drag over an area, or click a window  ·  Enter takes everything  ·  Esc
+Drizzle
+Drop files here
+Drop pictures, videos or documents here
+Duplicate
+Dynamic Island
+Energy saver
+Enter opens  ·  Ctrl+Enter shows the folder  ·  Esc closes
+Events from the calendars you use
+Extend
+Fetched from LRCLIB using only the song title and artist
+File shelf
+Files
+Find “Calendar Subscription URL” (or a project's “Project calendar feed”).
+Floating
+Floating shape only
+Focus finished
+Fog
+Folder
+Follow mouse
+Fonts
+For the weather in the Widgets tab
+Forest
+Found 1 event in {} ✓
+Found {} events in {} ✓
+From the section you switch "Daily" on for in the Wallpapers tab
+Game Mode
+Games and videos get the whole screen
+Gap from top
+General
+Get LibreOffice
+Getting today's pictures…
+Ghibli
+GitHub couldn't be asked
+Glass
+Google Calendar, Outlook or Todoist, by their secret link
+Graphite
+Hanging
+Hanging joins the top edge like a laptop notch
+Heavy rain
+Hidden
+Hidden (password). Click to copy it again.
+Hidden on screen and encrypted for your Windows account
+Hide in fullscreen
+History
+Hold it down and drag
+How long the pointer rests before it opens
+How long volume, caps lock… popups stay
+How quickly the island opens and closes
+How thick the line is over maximised windows
+Icon
+Images
+In {} days
+Indicators
+Install
+Install and restart
+Install update
+Installed apps
+Installing...
+Into Word it needs Office or LibreOffice
+Into another format
+Island & buttons
+Island in the music's colour
+It couldn't be put in that folder: {}
+It couldn't be saved
+It couldn't be started: {}
+It is in the AI tab already.
+It is in {}
+It starts with Windows, for this account only.
+Items to keep
+Its settings and history are gone too.
+Its settings are kept for the next time.
+Keep on the shelf
+Keep password copies
+Keep pill
+Keep room for the island
+Keep what you copy
+Kept in the Tools tab
+Language
+Language & region
+Language and region
+Last: {}
+Last: {} · {}
+LibreOffice couldn't convert that file
+LibreOffice isn't there any more
+LibreOffice took too long
+Light
+Links
+Live captions
+Loading controls…
+Location
+Lock screen
+Look for updates
+Looking for apps on this PC…
+Looking outside…
+Looking…
+Looking… Windows may ask for your location first
+Lower shows more of what is behind the island and the dock
+Lyrics
+Lyrics and colours while something plays
+Magnifier
+Main screen
+Make it…
+Make them… (one PDF for all)
+Maximised and snapped windows stop below it
+Microphone
+Microphone mute
+Minimal
+Minutes of focus before a break
+Minutes of rest after focus
+Mobile hotspot
+Mobile hotspot isn't available on this connection
+Mono
+Mono audio
+More Bluetooth settings
+More Wi-Fi settings
+More accessibility settings
+More display settings
+More files
+Mostly clear
+Mouse
+Move
+Multitasking
+Music
+Muted
+Narrator
+Nature
+Nearby sharing
+Needs Office or LibreOffice (free)
+Needs a password: opening Windows' Wi-Fi list
+Network and internet
+New note
+New wallpaper every day
+Next to the original, which is unchanged
+Next: {}
+Night light
+Night light can't be changed on this Windows build
+No AI apps found on this PC.
+No Wi-Fi adapter
+No app is playing sound
+No lyrics for this track
+No matches
+No more fit
+No networks found
+No output device
+No paired devices
+No place by that name
+No screenshot
+No sound device
+No wireless displays found
+None. Use the button on a clipboard item to skip its app.
+Not adjustable on this screen
+Not all converted
+Not available
+Not converted
+Not converted: {}
+Not converted: {} and {} more
+Not read yet
+Not supported on this Windows build
+Not there now
+Notes
+Nothing came out of that file
+Nothing copied yet
+Nothing on this day
+Nothing playing
+Nothing to do
+Notifications
+Ocean
+Of the words in the island, the dock and Settings
+Off
+Office couldn't be started
+Office couldn't convert that file
+Office took too long
+On
+On GitHub, every 10 minutes; they are installed when you say so
+On the closed island, between the cover and the bars
+On the island, 10 minutes before each one starts
+On the left, under “Settings for my calendars”, pick a calendar.
+One moment
+Only icons on the buttons
+Only read: SETTPixel never changes your calendar.
+Opacity
+Open Google Calendar's settings with the button below.
+Open Outlook's shared calendar settings with the button below.
+Open SETTPixel when you sign in
+Open Todoist's integration settings with the button below.
+Open after hovering
+Open config file
+Open corners
+Open data folder
+Open height
+Open network
+Open width
+Open {}
+Opens the Search tab from any app
+Or copy a website's link or a program's path, then press Paste link.
+Over maximised windows
+PC screen only
+Paired
+Partly cloudy
+Paste link
+Paste on click
+Pause notch
+Paused
+Photos
+Pick an area or a window, from any app
+Pill
+Pinned items are always kept
+Play
+Player
+Player to follow
+Plays once at the volume above
+Pomodoro
+Pomodoro break
+Pomodoro focus
+Popup time
+Popups
+Power and battery
+Press Enter to save
+Printers and scanners
+Privacy
+Privacy and security
+Project
+Project page
+Quick Controls
+Quit
+Rain
+Ready to paste; each one is saved in your Screenshots folder too
+Recent
+Recovery
+Reminder
+Reminders
+Remote Desktop
+Remove
+Remove SETTPixel
+Remove SETTPixel from this PC?
+Removing. Windows may ask for your permission…
+Rest the pointer on the island at the top of the screen to open it. It starts with Windows; that and everything else is in its Settings.
+Restart
+Rose
+SETTPixel Settings
+SETTPixel Setup
+SETTPixel is removed
+SETTPixel is running
+SETTPixel is still in use: {}
+SETTPixel is still running and couldn't be closed: {}
+SETTPixel isn't in that folder any more
+SETTPixel needs Windows 11.
+Same as Windows
+Saved as {}
+Saved just now
+Saved {} ago
+Screen
+Screen {}
+Screenshot
+Screenshot key
+Screenshot taken
+Search
+Search key
+Search the web for “{}”
+Second screen only
+Secured
+Settings
+Settings and clipboard history live here
+Settings error
+Shape
+Shape & size
+Shortcuts
+Show it
+Show notch
+Show tray icon
+Showers
+Shrink to a thin line so it never covers tabs
+Sign-in options
+Snow
+Soft
+Solid when closed
+Some files are still in use: {}
+Song title on the closed island
+Sound
+Sound level when the timer or a Pomodoro phase ends
+Sound output
+Space
+Speakers
+Start
+Start settings
+Start with Windows
+Startup
+Startup apps
+Startup, updates and where the island shows
+Sticky keys
+Sticky keys aren't available
+Stopped; the rest wasn't converted
+Storage
+Sunset
+Support SETTPixel
+Synced lyrics
+Tabs
+Taskbar settings
+Tasks
+Temperature
+Test timer sound
+Text
+Text size
+That PDF can't be read
+That calendar is here already.
+That device can only be connected from Windows' Bluetooth settings
+That didn't work
+That file can't be read
+That file has a password
+That file has no name
+That folder can't be written to
+That isn't a calendar link: copy the link first, then press Paste link.
+That kind of file can't be converted
+That link gives a web page, not a calendar: copy the secret (iCal) address.
+That picture couldn't be written
+That time is over
+The AI tab is full: hide one to add another.
+The clipboard has no link or program path.
+The closed island stays a thin line; hover it to see the music
+The last ones show here
+The link didn't answer: check the internet connection, or copy it again.
+The one playing
+The picture service didn't answer
+The shelf is full
+The update couldn't be put in place. Nothing has changed.
+The update is being fetched again
+The weather service didn't answer
+The window couldn't be opened.
+Their copies stay out of the history
+Theme
+Theme, shape and size of the island
+Themes
+Themes without an accent of their own use it, and follow when it changes
+Then go to another folder or app and drag them out again
+There is no room for the pictures
+There is no room to work in
+There is no update
+There is no wallpaper of your own to go back to
+Thin line
+Thin line thickness
+Thin line while music plays
+This file can't be made into that format
+This file can't be read: {}
+This file couldn't be converted
+This is SETTPixel {}
+This is the newest
+This needs Microsoft Office or LibreOffice
+Thunderstorm
+Time's up
+Timer
+Timer sound
+Timer volume
+Timings
+To drag out again anywhere
+To {}  ·  {}%
+Today
+Today {} to {}
+Today's
+Todo
+Tomorrow
+Tools
+Touchpad
+Town or city
+Troubleshoot
+Try again
+Try another word, or another tab
+Turn on location for desktop apps to see networks
+Turn on the color filter shortcut in Settings once
+Type your town to see it here
+Typing
+Under the record: the apps' icons, without their names
+Under “Publish a calendar”, pick a calendar and “Can view all details”, then Publish.
+Unknown title
+Until {}
+Up to 8 calendars can be followed.
+Update
+Update ready
+Updated
+Updates
+VPN
+Version {}
+Violet
+Voice access
+Volume
+Volume mixer
+Volume per app
+Wait for this one first
+Wallpaper
+Wallpapers
+Weather
+Website
+What drops down from the island
+What the closed island shows
+What you copy, kept for later
+Whatever you start shows up here
+When a network connects or disconnects
+When nothing is playing
+When several apps have music, the island shows this one
+Where SETTPixel goes
+Where things are kept, and the version
+Which assistants the AI tab shows
+Which monitor shows the island
+Which sound plays when the timer or a Pomodoro phase ends
+Which tabs the open island has, and their keys
+While something plays
+Wi-Fi
+Wi-Fi is off
+Wider while music plays, with the title and artist beside the cover
+Widgets
+Windows Security
+Windows Update
+Windows accent colour
+Windows behind don't show through; music colours still do
+Windows can't read that picture
+Windows couldn't join {}
+Windows couldn't list Wi-Fi networks
+Windows couldn't switch the display mode
+Windows didn't allow it just now
+Windows didn't change the mobile hotspot
+Windows didn't take the picture
+Windows didn't turn {} on
+Windows has no support for this file's format
+Windows hasn't found your Bluetooth devices. If its own Bluetooth page keeps searching too, Windows can look for the problem.
+Windows kept {} on
+Windows refused the change ({})
+Windows' picture support is missing
+Windows' search isn't running, so files are left out
+Without it, right-click the island for Settings and Quit
+Working on it…
+Write something down…
+W{}
+Yesterday
+Your calendars
+Your info
+Your {} minute timer
+Your {} second timer
+Yours
+min
+now
+sec
+there is no app to update
+{} PDFs
+{} days ago
+{} documents
+{} done
+{} events
+{} files saved
+{} is out of range
+{} is ready
+{} is taken by another app. Pick other keys in Settings, Tabs.
+{} more, scroll here
+{} on the shelf
+{} pictures
+{} presentations
+{} sound files
+{} spreadsheets
+{} videos
+{}, feels like {}
+{}: open the island and click Update
+{}d
+{}h
+{}m

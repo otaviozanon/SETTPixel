@@ -1,0 +1,9 @@
+/target
+/app
+/.tmp
+/.superpowers
+*.pfx
+/dist
+__pycache__/
+
+/PixelPerch-main
