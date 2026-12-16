@@ -13,6 +13,8 @@ use windows::core::{Interface, Result};
 
 #[derive(Clone)]
 pub struct RenderDevice {
+    /// Kept alive for the D2D interop device created from it.
+    #[allow(dead_code)]
     pub d3d: ID3D11Device,
     pub d2d_factory: ID2D1Factory1,
     pub d2d: ID2D1Device,

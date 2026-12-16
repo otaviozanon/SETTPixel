@@ -145,7 +145,7 @@ impl Picker {
             let size = Vector2 { x: w as f32, y: h as f32 };
             p.visual.set_theme(&Theme { backdrop: Backdrop::Solid, tint: Rgba(0, 0, 0, 0xFF), ..theme.clone() })?;
             p.visual.resize_content(dev, size.x, size.y)?;
-            p.visual.set_shape(size, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false)?;
+            p.visual.set_shape(size, Vector2 { x: 0.0, y: 0.0 }, 0.0, false, 0.0, false)?;
             p.draw(dev, text, theme)?;
             SetWindowPos(hwnd, Some(HWND_TOPMOST), all.left, all.top, w, h, SWP_SHOWWINDOW)?;
             let _ = SetForegroundWindow(hwnd);

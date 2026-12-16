@@ -32,11 +32,6 @@ pub struct Timer {
 }
 
 impl Timer {
-    /// Starts a timer of whole minutes.
-    pub fn start(self, minutes: u32, now: u64) -> Timer {
-        self.start_seconds(minutes.saturating_mul(60), now)
-    }
-
     /// Starts a timer of any number of seconds.
     pub fn start_seconds(self, seconds: u32, now: u64) -> Timer {
         let seconds = seconds.max(1);
@@ -109,7 +104,7 @@ mod tests {
 
     #[test]
     fn pausing_keeps_what_is_left() {
-        let t = Timer::default().start(5, 1_000);
+        let t = Timer::default().start_seconds(5 * 60, 1_000);
         assert_eq!(t.left(61_000), Some(240_000));
         let p = t.pause_or_go_on(61_000);
         assert_eq!(p.left(900_000), Some(240_000));
@@ -120,13 +115,13 @@ mod tests {
 
     #[test]
     fn only_the_current_runs_end_counts() {
-        let t = Timer::default().start(5, 0);
+        let t = Timer::default().start_seconds(5 * 60, 0);
         assert_eq!(t.ended(t.run).map(|t| t.state), Some(State::Done));
         assert_eq!(t.pause_or_go_on(10).ended(t.run), None);
         let resumed = t.pause_or_go_on(10).pause_or_go_on(20);
         assert_eq!(resumed.ended(t.run), None);
         assert_eq!(t.stop().ended(t.run), None);
-        assert_eq!(t.start(15, 50).ended(t.run), None);
+        assert_eq!(t.start_seconds(15 * 60, 50).ended(t.run), None);
     }
 
     #[test]

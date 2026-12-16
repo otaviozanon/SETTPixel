@@ -41,7 +41,7 @@ pub struct Saved {
 
 impl std::fmt::Debug for Saved {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Saved ({} bytes)", self.png.len())
+        write!(f, "Saved {} ({} bytes)", self.file.display(), self.png.len())
     }
 }
 

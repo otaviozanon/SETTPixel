@@ -293,19 +293,6 @@ impl Painter<'_> {
         }
     }
 
-    /// Draws an icon bitmap at its own pixel size, centred in `r` and on
-    /// whole device pixels, so its pixels land 1:1 (fetch it at the size
-    /// it will show; see `icons::native_icon_px`).
-    pub fn crisp_image(&mut self, bmp: &ID2D1Bitmap1, r: RectF) {
-        unsafe {
-            let mut t = Matrix3x2::default();
-            self.ctx.GetTransform(&mut t);
-            let px = bmp.GetPixelSize();
-            let r = r.centred_pixels(px.width, px.height, t.m11);
-            let _ = self.ctx.DrawBitmap(bmp, Some(&d2d_rect(r)), 1.0, D2D1_INTERPOLATION_MODE_HIGH_QUALITY_CUBIC, None, None);
-        }
-    }
-
     /// Draws a bitmap scaled to exactly `r`.
     pub fn scaled_image(&mut self, bmp: &ID2D1Bitmap1, r: RectF) {
         unsafe {
@@ -375,49 +362,6 @@ impl Painter<'_> {
     /// A round-capped line (or polyline).
     pub fn stroke(&mut self, pts: &[Vector2], width: f32, c: Rgba) {
         self.path(pts, false, width, c);
-    }
-
-    /// A smooth area chart of values in 0..=1, oldest first. The newest value
-    /// sits at the right edge; `capacity` readings span the full width, so a
-    /// short history fills only the right-hand part.
-    pub fn area_chart(&mut self, values: &[f32], capacity: usize, r: RectF, c: Rgba) {
-        const PER_SEG: usize = 4;
-        if values.len() < 2 || capacity < 2 {
-            return;
-        }
-        let curve = crate::ui::curves::smooth(values, PER_SEG);
-        let step = r.w / ((capacity - 1) * PER_SEG) as f32;
-        let right = r.x + r.w;
-        let last = curve.len() - 1;
-        let pts: Vec<Vector2> = curve
-            .iter()
-            .enumerate()
-            .map(|(i, v)| Vector2 { x: right - (last - i) as f32 * step, y: r.y + r.h - v * r.h })
-            .collect();
-        let bottom = r.y + r.h;
-        let mut area = pts.clone();
-        area.push(Vector2 { x: right, y: bottom });
-        area.push(Vector2 { x: pts[0].x, y: bottom });
-        if let Some(fill) = self.fade_brush(r, c) {
-            if let Some(geo) = self.geometry(&area, true) {
-                unsafe { self.ctx.FillGeometry(&geo, &fill, None) }
-            }
-        }
-        self.stroke(&pts, 1.6, c);
-        let end = pts[last];
-        self.circle(end.x, end.y, 2.4, c);
-    }
-
-    /// A line whose colour fades from `c` at `from` to clear at `to`.
-    pub fn fading_stroke(&mut self, pts: &[Vector2], width: f32, c: Rgba, from: Vector2, to: Vector2) {
-        if let (Some(geo), Some(brush)) = (self.geometry(pts, false), self.gradient(c, c.3, from, to)) {
-            unsafe { self.ctx.DrawGeometry(&geo, &brush, width, None) }
-        }
-    }
-
-    /// A vertical gradient from `c` (faint) at the top of `r` to clear.
-    fn fade_brush(&self, r: RectF, c: Rgba) -> Option<ID2D1LinearGradientBrush> {
-        self.gradient(c, 0x55, Vector2 { x: r.x, y: r.y }, Vector2 { x: r.x, y: r.y + r.h })
     }
 
     /// `c` at `alpha` by `from`, clear by `to`.

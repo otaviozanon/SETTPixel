@@ -60,54 +60,23 @@ pub fn shoulder_points(s: f32, left: bool) -> Vec<Vector2> {
     pts
 }
 
-/// The screen edge a notch hangs from.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Edge {
-    Top,
-    Bottom,
-    Left,
-    Right,
-}
-
-/// A shoulder piece `s` px square for a notch on `edge`: filled along the
-/// screen edge and the side touching the body, hollowed away from both.
-/// `first` is the piece at the start of the body (left, or top).
-pub fn shoulder_piece(edge: Edge, s: f32, first: bool) -> Vec<Vector2> {
-    let pts = shoulder_points(s, first);
-    let map = |p: Vector2| match edge {
-        Edge::Top => p,
-        Edge::Bottom => Vector2 { x: p.x, y: s - p.y },
-        Edge::Left => Vector2 { x: p.y, y: p.x },
-        Edge::Right => Vector2 { x: s - p.y, y: p.x },
-    };
-    pts.into_iter().map(map).collect()
-}
-
-/// Where a piece sits on the island: (x, y) as fractions (0 or 1) of the
-/// island's size less the piece's.
-pub fn shoulder_corner(edge: Edge, first: bool) -> (f32, f32) {
-    let end = if first { 0.0 } else { 1.0 };
-    match edge {
-        Edge::Top => (end, 0.0),
-        Edge::Bottom => (end, 1.0),
-        Edge::Left => (0.0, end),
-        Edge::Right => (1.0, end),
-    }
+/// Where a shoulder piece sits on the island: `x` as a fraction (0 or 1)
+/// of the island's size less the piece's; both spread from the top edge.
+pub fn shoulder_corner(first: bool) -> (f32, f32) {
+    (if first { 0.0 } else { 1.0 }, 0.0)
 }
 
 /// The body's clip (offset, size) inside an island of `size`: between the
-/// shoulders, and, when hanging, pushed one `radius` past its edge so only
-/// the corners away from the edge round.
-pub fn body_clip(hang: Option<Edge>, size: Vector2, radius: f32, shoulder: f32) -> (Vector2, Vector2) {
+/// shoulders, and, when hanging, pushed one `radius` past the top edge so
+/// only the bottom corners round.
+pub fn body_clip(hang: bool, size: Vector2, radius: f32, shoulder: f32) -> (Vector2, Vector2) {
     let (r, sh) = (radius, shoulder);
     let across = |len: f32| (len - 2.0 * sh).max(1.0);
     let v = |x: f32, y: f32| Vector2 { x, y };
-    match hang {
-        None => (v(sh, 0.0), v(across(size.x), size.y)),
-        Some(Edge::Top) => (v(sh, -r), v(across(size.x), size.y + r)),
-        Some(Edge::Bottom) => (v(sh, 0.0), v(across(size.x), size.y + r)),
-        Some(Edge::Left) => (v(-r, sh), v(size.x + r, across(size.y))),
-        Some(Edge::Right) => (v(0.0, sh), v(size.x + r, across(size.y))),
+    if hang {
+        (v(sh, -r), v(across(size.x), size.y + r))
+    } else {
+        (v(sh, 0.0), v(across(size.x), size.y))
     }
 }
 
@@ -129,7 +98,6 @@ pub struct Shoulders {
     island: ContainerVisual,
     pieces: [Piece; 2],
     size_px: f32,
-    edge: Edge,
 }
 
 impl Shoulders {
@@ -146,7 +114,7 @@ impl Shoulders {
             parent.Children()?.InsertAtBottom(&root)?;
             Ok(Piece { root, backdrop, tint })
         };
-        Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0, edge: Edge::Top })
+        Ok(Self { c: c.clone(), factory: factory.clone(), island: island.clone(), pieces: [piece()?, piece()?], size_px: 0.0 })
     }
 
     pub fn set_brushes(&self, backdrop: &CompositionBrush, tint: Option<&CompositionBrush>) -> Result<()> {
@@ -157,10 +125,10 @@ impl Shoulders {
         Ok(())
     }
 
-    /// Shows shoulders `s` px wide for a notch on `edge` (0 hides them).
+    /// Shows shoulders `s` px wide for a hanging notch (0 hides them).
     /// They track the island's animated offset and size through expression
     /// animations.
-    pub fn set_size(&mut self, edge: Edge, s: f32) -> Result<()> {
+    pub fn set_size(&mut self, s: f32) -> Result<()> {
         if s <= 0.0 {
             for p in &self.pieces {
                 p.root.SetIsVisible(false)?;
@@ -168,14 +136,14 @@ impl Shoulders {
             self.size_px = 0.0;
             return Ok(());
         }
-        if (s - self.size_px).abs() > 0.01 || edge != self.edge {
+        if (s - self.size_px).abs() > 0.01 {
             const EXPR: &str = "Vector3(island.Offset.X + ax * (island.Size.X - s), island.Offset.Y + ay * (island.Size.Y - s), 0)";
             for (i, p) in self.pieces.iter().enumerate() {
                 let first = i == 0;
                 p.root.SetSize(Vector2 { x: s, y: s })?;
-                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_piece(edge, s, first))?)?;
+                let geo = self.c.CreatePathGeometryWithPath(&path(&self.factory, &shoulder_points(s, first))?)?;
                 p.root.SetClip(&self.c.CreateGeometricClipWithGeometry(&geo)?)?;
-                let (ax, ay) = shoulder_corner(edge, first);
+                let (ax, ay) = shoulder_corner(first);
                 let a = self.c.CreateExpressionAnimationWithExpression(&HSTRING::from(EXPR))?;
                 a.SetReferenceParameter(&HSTRING::from("island"), &self.island)?;
                 a.SetScalarParameter(&HSTRING::from("s"), s)?;
@@ -184,7 +152,6 @@ impl Shoulders {
                 p.root.StartAnimation(&HSTRING::from("Offset"), &a)?;
             }
             self.size_px = s;
-            self.edge = edge;
         }
         for p in &self.pieces {
             p.root.SetIsVisible(true)?;
@@ -210,55 +177,20 @@ mod tests {
         assert!(p.iter().all(|v| (0.0..=10.0).contains(&v.x) && (0.0..=10.0).contains(&v.y)));
     }
 
-    fn on_circle(p: Vector2, cx: f32, cy: f32, r: f32) -> bool {
-        (((p.x - cx).powi(2) + (p.y - cy).powi(2)).sqrt() - r).abs() < 0.01
+    #[test]
+    fn pieces_sit_at_the_two_ends_of_the_top_edge() {
+        assert_eq!((shoulder_corner(true), shoulder_corner(false)), ((0.0, 0.0), (1.0, 0.0)));
     }
 
     #[test]
-    fn top_pieces_are_the_original_shoulders() {
-        assert_eq!(shoulder_piece(Edge::Top, 10.0, true), shoulder_points(10.0, true));
-        assert_eq!(shoulder_piece(Edge::Top, 10.0, false), shoulder_points(10.0, false));
-    }
-
-    #[test]
-    fn each_edge_fills_along_the_screen_edge_and_hollows_away_from_it() {
-        // (edge, first piece?, the screen-edge side's two corners, the hollow's centre)
-        let cases = [
-            (Edge::Bottom, true, [(0.0, 10.0), (10.0, 10.0)], (0.0, 0.0)),
-            (Edge::Left, true, [(0.0, 0.0), (0.0, 10.0)], (10.0, 0.0)),
-            (Edge::Left, false, [(0.0, 10.0), (0.0, 0.0)], (10.0, 10.0)),
-            (Edge::Right, true, [(10.0, 0.0), (10.0, 10.0)], (0.0, 0.0)),
-            (Edge::Right, false, [(10.0, 10.0), (10.0, 0.0)], (0.0, 10.0)),
-        ];
-        for (edge, first, along, (cx, cy)) in cases {
-            let p = shoulder_piece(edge, 10.0, first);
-            assert_eq!([(p[0].x, p[0].y), (p[1].x, p[1].y)], along, "{edge:?} {first}");
-            assert!(on_circle(p[2 + 12], cx, cy, 10.0), "{edge:?} {first}: {:?}", p[14]);
-            assert!(p.iter().all(|v| (0.0..=10.0).contains(&v.x) && (0.0..=10.0).contains(&v.y)));
-        }
-    }
-
-    #[test]
-    fn pieces_sit_at_the_two_ends_of_the_body_on_its_edge() {
-        // (x, y) as fractions of the island's free room (size - s).
-        assert_eq!((shoulder_corner(Edge::Top, true), shoulder_corner(Edge::Top, false)), ((0.0, 0.0), (1.0, 0.0)));
-        assert_eq!((shoulder_corner(Edge::Bottom, true), shoulder_corner(Edge::Bottom, false)), ((0.0, 1.0), (1.0, 1.0)));
-        assert_eq!((shoulder_corner(Edge::Left, true), shoulder_corner(Edge::Left, false)), ((0.0, 0.0), (0.0, 1.0)));
-        assert_eq!((shoulder_corner(Edge::Right, true), shoulder_corner(Edge::Right, false)), ((1.0, 0.0), (1.0, 1.0)));
-    }
-
-    #[test]
-    fn the_body_runs_past_its_edge_and_between_its_shoulders() {
+    fn the_body_runs_past_the_top_edge_and_between_its_shoulders() {
         let size = Vector2 { x: 100.0, y: 40.0 };
         let v = |x: f32, y: f32| Vector2 { x, y };
-        // Top: inset 8 at both ends of x; lifted 12 above y = 0.
-        assert_eq!(body_clip(Some(Edge::Top), size, 12.0, 8.0), (v(8.0, -12.0), v(84.0, 52.0)));
-        assert_eq!(body_clip(Some(Edge::Bottom), size, 12.0, 8.0), (v(8.0, 0.0), v(84.0, 52.0)));
-        let tall = Vector2 { x: 40.0, y: 100.0 };
-        assert_eq!(body_clip(Some(Edge::Left), tall, 12.0, 8.0), (v(-12.0, 8.0), v(52.0, 84.0)));
-        assert_eq!(body_clip(Some(Edge::Right), tall, 12.0, 8.0), (v(0.0, 8.0), v(52.0, 84.0)));
+        // Hanging: inset 8 at both ends of x; lifted 12 above y = 0.
+        assert_eq!(body_clip(true, size, 12.0, 8.0), (v(8.0, -12.0), v(84.0, 52.0)));
         // Floating: the whole island, all corners round.
-        assert_eq!(body_clip(None, size, 12.0, 0.0), (v(0.0, 0.0), size));
+        assert_eq!(body_clip(false, size, 12.0, 0.0), (v(0.0, 0.0), size));
+        assert_eq!(body_clip(false, size, 12.0, 8.0), (v(8.0, 0.0), v(84.0, 40.0)));
     }
 
     #[test]

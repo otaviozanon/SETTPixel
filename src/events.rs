@@ -19,15 +19,6 @@ pub const WM_APP_TRAY: u32 = WM_APP + 3;
 pub const WM_APP_ANIM_DONE: u32 = WM_APP + 4;
 /// Posted by the WinEvent hook when the foreground window changes or moves.
 pub const WM_APP_FOREGROUND: u32 = WM_APP + 5;
-/// A window was cloaked or uncloaked (its handle in wParam), for the taskbar.
-pub const WM_APP_TASKS: u32 = WM_APP + 7;
-
-/// Win and a digit (app number from 0 in wParam; 1 in lParam: a new window).
-pub const WM_APP_NUMBER: u32 = WM_APP + 8;
-
-/// For the file preview: a `preview::Signal` in wParam.
-pub const WM_APP_PREVIEW: u32 = WM_APP + 9;
-
 /// From the screenshot picker: a `tools::picker::Signal` in wParam.
 pub const WM_APP_PICKER: u32 = WM_APP + 10;
 
@@ -35,17 +26,10 @@ pub const WM_APP_PICKER: u32 = WM_APP + 10;
 pub const WM_APP_QUIT: u32 = WM_APP + 11;
 /// Windows' news for a dock registered as an app bar.
 pub const WM_APP_APPBAR: u32 = WM_APP + 12;
-/// Windows' own taskbar pins changed (#30).
-pub const WM_APP_PINS: u32 = WM_APP + 13;
-/// The network connection changed, for the dock's network button.
-pub const WM_APP_NET: u32 = WM_APP + 14;
 
 #[derive(Debug)]
 pub enum AppEvent {
     ConfigChanged,
-    /// A bar along a screen edge took, moved or gave back its space.
-    WorkArea,
-    ShowRequested,
     /// config.toml failed to parse; the last good config stays active.
     ConfigError(crate::config::ConfigError),
     /// Master volume changed (0..=1).

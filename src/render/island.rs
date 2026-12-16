@@ -30,7 +30,7 @@ use windows::core::{HSTRING, Interface, Result};
 use crate::config::{Backdrop, Rgba, Theme};
 use crate::events::WM_APP_ANIM_DONE;
 use crate::render::device::RenderDevice;
-use crate::render::shoulder::{Edge, Shoulders, body_clip};
+use crate::render::shoulder::{Shoulders, body_clip};
 
 /// Spring feel: slightly under-damped, quick.
 const SPRING_DAMPING: f32 = 0.82;
@@ -89,16 +89,8 @@ const SEEN_IN_MS: i64 = 80;
 const SEEN_OUT_MS: i64 = 250;
 /// The hover highlight's fade in and out.
 const HIGHLIGHT_FADE_MS: i64 = 120;
-/// A popup's entrance: it grows from this scale while fading in, and leaves
-/// shrinking back to it while fading out (ms).
-const POP_SCALE: f32 = 0.92;
-const POP_IN_MS: i64 = 140;
-const POP_OUT_MS: i64 = 120;
 /// The shortest an animation can be.
 const AT_ONCE: TimeSpan = TimeSpan { duration: 10_000 };
-/// A sliding dock's fade.
-const SLIDE_FADE_MS: i64 = 200;
-
 /// Puts a property somewhere at once. Setting it plainly is ignored while a
 /// spring still moves it, even after `StopAnimation`: it stays wherever the
 /// spring had taken it. An animation that stands still takes over for sure,
@@ -151,12 +143,6 @@ fn fade(c: &windows::UI::Composition::Compositor, pace: f32, to: f32, ms: i64) -
 impl IslandVisual {
     pub fn new(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
         Self::build(dev, hwnd, true)
-    }
-
-    /// Drawn beneath what Windows itself puts on the window (live previews
-    /// of other windows).
-    pub fn beneath(dev: &RenderDevice, hwnd: HWND) -> Result<Self> {
-        Self::build(dev, hwnd, false)
     }
 
     fn build(dev: &RenderDevice, hwnd: HWND, topmost: bool) -> Result<Self> {
@@ -282,10 +268,6 @@ impl IslandVisual {
         }
     }
 
-    pub fn set_pace(&mut self, pace: f32) {
-        self.pace = pace.clamp(0.25, 4.0);
-    }
-
     pub fn set_theme(&mut self, t: &Theme) -> Result<()> {
         let c = &self.dev_compositor;
         match t.backdrop {
@@ -336,17 +318,17 @@ impl IslandVisual {
     }
 
     /// Sets the island's size, its offset inside the window and its corner
-    /// radius (all physical pixels). An island that `hang`s from an edge has
+    /// radius (all physical pixels). An island that hangs from the top edge has
     /// square corners on that edge (flush with the screen) and, with
     /// `shoulder` > 0, curved shoulders at both ends of the body there.
     /// With `animate`, the compositor springs to the new values and
     /// `WM_APP_ANIM_DONE` is posted when it settles.
-    pub fn set_shape(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: Option<Edge>, shoulder: f32, animate: bool) -> Result<()> {
+    pub fn set_shape(&mut self, size: Vector2, offset: Vector2, radius: f32, hang: bool, shoulder: f32, animate: bool) -> Result<()> {
         let r = Vector2 { x: radius, y: radius };
         let off3 = Vector3 { x: offset.x, y: offset.y, z: 0.0 };
         let (geo_off, geo_size) = body_clip(hang, size, radius, shoulder);
-        let sh = if hang.is_some() { shoulder } else { 0.0 };
-        self.shoulders.set_size(hang.unwrap_or(Edge::Top), sh)?;
+        let sh = if hang { shoulder } else { 0.0 };
+        self.shoulders.set_size(sh)?;
         let snap = std::mem::take(&mut self.snap_content);
         if self.content_from_island {
             let shrinks = animate && !snap && size.x * size.y < self.shape_size.x * self.shape_size.y;
@@ -390,19 +372,6 @@ impl IslandVisual {
         Ok(())
     }
 
-    /// Moves the hover highlight to `r` (physical px, window coordinates),
-    /// gliding there with the island's spring if it is already showing;
-    /// `None` fades it out.
-    pub fn set_highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
-        self.highlight(r, radius, col, true)
-    }
-
-    /// As `set_highlight`, but it jumps to its new place at once instead of
-    /// gliding: a menu's row keeps up with a pointer run down its lines.
-    pub fn set_highlight_now(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba) -> Result<()> {
-        self.highlight(r, radius, col, false)
-    }
-
     /// The highlight under the pointer in the open island: it appears where
     /// the pointer is and never travels. Without `animate` (Windows' own
     /// animation switch is off) it also appears and goes at once.
@@ -441,10 +410,6 @@ impl IslandVisual {
         Ok(())
     }
 
-    fn highlight(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, glide: bool) -> Result<()> {
-        self.highlight_fading(r, radius, col, glide, HIGHLIGHT_FADE_MS)
-    }
-
     fn highlight_fading(&mut self, r: Option<crate::layout::RectF>, radius: f32, col: Rgba, glide: bool, fade_ms: i64) -> Result<()> {
         let c = &self.dev_compositor;
         let Some(r) = r else {
@@ -472,46 +437,6 @@ impl IslandVisual {
             self.hl_on = true;
         }
         Ok(())
-    }
-
-    /// Springs the whole visual to `by` px from its place, fading to
-    /// `opacity`. With `notify`, `WM_APP_ANIM_DONE` is posted when it
-    /// settles.
-    pub fn slide(&self, by: Vector2, opacity: f32, notify: bool) -> Result<()> {
-        let c = &self.dev_compositor;
-        let to = Vector3 { x: by.x, y: by.y, z: 0.0 };
-        let batch = c.CreateScopedBatch(CompositionBatchTypes::Animation)?;
-        self.root.StartAnimation(&HSTRING::from("Offset"), &spring3(c, self.pace, to)?)?;
-        self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, opacity, SLIDE_FADE_MS)?)?;
-        batch.End()?;
-        if notify {
-            let hwnd = self.hwnd;
-            batch.Completed(&TypedEventHandler::new(move |_, _| {
-                unsafe {
-                    let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_ANIM_DONE, WPARAM(0), LPARAM(0));
-                }
-                Ok(())
-            }))?;
-        }
-        Ok(())
-    }
-
-    /// Springs the whole visual in from `origin` (px, from the window's
-    /// corner), growing and fading in; with `open` false, shrinks it back
-    /// toward `origin` and fades it out.
-    pub fn pop(&self, origin: Vector2, open: bool) -> Result<()> {
-        let c = &self.dev_compositor;
-        self.root.SetCenterPoint(Vector3 { x: origin.x, y: origin.y, z: 0.0 })?;
-        let small = Vector3 { x: POP_SCALE, y: POP_SCALE, z: 1.0 };
-        if open {
-            self.root.SetOpacity(0.0)?;
-            self.root.SetScale(small)?;
-            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, Vector3 { x: 1.0, y: 1.0, z: 1.0 })?)?;
-            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 1.0, POP_IN_MS)?)
-        } else {
-            self.root.StartAnimation(&HSTRING::from("Scale"), &spring3(c, self.pace, small)?)?;
-            self.root.StartAnimation(&HSTRING::from("Opacity"), &fade(c, self.pace, 0.0, POP_OUT_MS)?)
-        }
     }
 
     /// Sets the content layer's opacity at once (stops any running fade).
@@ -590,7 +515,7 @@ impl IslandVisual {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::layout::{RectF, RectI};
+    use crate::layout::RectI;
     use std::time::{Duration, Instant};
     use windows::Win32::UI::WindowsAndMessaging::*;
     use windows::core::w;
@@ -627,7 +552,6 @@ mod tests {
 
     /// A small black window with nothing in it, in the corner of the screen.
     struct Stage {
-        dev: RenderDevice,
         hwnd: HWND,
         at: RectI,
         _queue: windows::System::DispatcherQueueController,
@@ -646,7 +570,7 @@ mod tests {
             unsafe {
                 SetWindowPos(hwnd, Some(HWND_TOPMOST), at.left, at.top, W, H, SWP_SHOWWINDOW | SWP_NOACTIVATE).unwrap();
             }
-            (Stage { dev, hwnd, at, _queue }, v)
+            (Stage { hwnd, at, _queue }, v)
         }
     }
 
@@ -664,70 +588,6 @@ mod tests {
 
     const RED: Rgba = Rgba(255, 0, 0, 255);
 
-    #[test]
-    #[ignore = "shows a window and reads its pixels"]
-    fn live_highlight_is_where_it_was_put() {
-        let (stage, mut v) = Stage::new();
-        v.set_theme(&solid(Rgba(0, 0, 0, 255))).unwrap();
-        v.set_shape(Vector2 { x: W as f32, y: H as f32 }, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false).unwrap();
-        let mut show = |r: Option<(f32, f32, f32)>, ms: u64| {
-            v.set_highlight(r.map(|(x, y, side)| RectF { x, y, w: side, h: side }), 8.0, RED).unwrap();
-            wait(ms);
-        };
-        let mut wrong = Vec::new();
-        // On one button, on to the next, off it for a moment, on a third.
-        for (rest, gap) in [(0, 0), (0, 30), (0, 125), (130, 0), (130, 30), (130, 125), (400, 0), (400, 125)] {
-            show(Some((20.0, 4.0, 48.0)), 300);
-            show(Some((100.0, 4.0, 48.0)), rest);
-            show(None, gap);
-            show(Some((170.0, 12.0, 34.0)), 450);
-            let seen = red(stage.at);
-            if seen != Some((170, 12, 204, 46)) {
-                wrong.push((rest, gap, seen));
-            }
-            show(None, 150);
-        }
-        assert!(wrong.is_empty(), "(rested, gap, seen): {wrong:?}");
-    }
-
-    /// The pointer going along the dock a hundred times at each speed. Takes
-    /// six minutes.
-    #[test]
-    #[ignore = "shows a window and reads its pixels"]
-    fn live_highlight_follows_the_pointer_at_every_speed() {
-        let (stage, mut v) = Stage::new();
-        v.set_theme(&solid(Rgba(0, 0, 0, 255))).unwrap();
-        v.set_shape(Vector2 { x: W as f32, y: H as f32 }, Vector2 { x: 0.0, y: 0.0 }, 0.0, None, 0.0, false).unwrap();
-        // Xorshift: the same moves every time.
-        let mut seed = 0x2545_F491u32;
-        let mut pick = |n: u32| {
-            seed ^= seed << 13;
-            seed ^= seed >> 17;
-            seed ^= seed << 5;
-            seed % n
-        };
-        let mut wrong = Vec::new();
-        // How long it stays on a button, or between two (ms).
-        let speeds = [("fast", 0, 60, 12), ("medium", 60, 190, 6), ("slow", 250, 650, 3)];
-        for (speed, least, more, steps) in speeds.iter().flat_map(|s| std::iter::repeat_n(*s, 100)) {
-            let mut last = None;
-            for _ in 0..2 + pick(steps) {
-                last = (pick(4) > 0).then(|| {
-                    let (k, side) = (pick(8) as i32, if pick(2) == 0 { 34 } else { 48 });
-                    (10 + k * 50, (H - side) / 2, side)
-                });
-                v.set_highlight(last.map(|(x, y, s)| RectF { x: x as f32, y: y as f32, w: s as f32, h: s as f32 }), 8.0, RED).unwrap();
-                wait(u64::from(least + pick(more)));
-            }
-            wait(500);
-            let seen = red(stage.at);
-            if seen != last.map(|(x, y, s)| (x, y, x + s, y + s)) {
-                wrong.push((speed, last, seen));
-            }
-        }
-        assert!(wrong.is_empty(), "(speed, wanted, seen): {wrong:?}");
-    }
-
     /// Put somewhere, then sprung on from there at once (the island opening
     /// from its slim line): it never starts from anywhere else.
     #[test]
@@ -737,10 +597,10 @@ mod tests {
         v.set_theme(&solid(RED)).unwrap();
         let mut wrong = Vec::new();
         for settled in [true, false] {
-            v.set_shape(Vector2 { x: 60.0, y: 20.0 }, Vector2 { x: 300.0, y: 30.0 }, 0.0, None, 0.0, false).unwrap();
+            v.set_shape(Vector2 { x: 60.0, y: 20.0 }, Vector2 { x: 300.0, y: 30.0 }, 0.0, false, 0.0, false).unwrap();
             wait(if settled { 300 } else { 0 });
-            v.set_shape(Vector2 { x: 80.0, y: 10.0 }, Vector2 { x: 200.0, y: 40.0 }, 0.0, None, 0.0, false).unwrap();
-            v.set_shape(Vector2 { x: 200.0, y: 50.0 }, Vector2 { x: 100.0, y: 5.0 }, 0.0, None, 0.0, true).unwrap();
+            v.set_shape(Vector2 { x: 80.0, y: 10.0 }, Vector2 { x: 200.0, y: 40.0 }, 0.0, false, 0.0, false).unwrap();
+            v.set_shape(Vector2 { x: 200.0, y: 50.0 }, Vector2 { x: 100.0, y: 5.0 }, 0.0, false, 0.0, true).unwrap();
             let start = Instant::now();
             while start.elapsed() < Duration::from_millis(400) {
                 // It goes from 200 to 100, overshooting a little. Until the next
@@ -762,7 +622,7 @@ mod tests {
         let (stage, mut v) = Stage::new();
         v.set_theme(&solid(RED)).unwrap();
         let mut shape = |x: f32, y: f32, w: f32, h: f32, animate: bool, ms: u64| {
-            v.set_shape(Vector2 { x: w, y: h }, Vector2 { x, y }, 0.0, None, 0.0, animate).unwrap();
+            v.set_shape(Vector2 { x: w, y: h }, Vector2 { x, y }, 0.0, false, 0.0, animate).unwrap();
             wait(ms);
         };
         let mut wrong = Vec::new();

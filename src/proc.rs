@@ -19,8 +19,6 @@ pub struct ProcId {
 pub struct ProcRaw {
     pub id: ProcId,
     pub image: String,
-    pub cpu_100ns: u64,
-    pub private_ws: u64,
 }
 
 /// The documented head of SYSTEM_PROCESS_INFORMATION. windows-rs hides the
@@ -29,13 +27,13 @@ pub struct ProcRaw {
 struct SpiHead {
     next_entry_offset: u32,
     number_of_threads: u32,
-    working_set_private_size: i64,
+    _working_set_private_size: i64,
     hard_fault_count: u32,
     number_of_threads_high_watermark: u32,
     cycle_time: u64,
     create_time: i64,
-    user_time: i64,
-    kernel_time: i64,
+    _user_time: i64,
+    _kernel_time: i64,
     image_name: UNICODE_STRING,
     base_priority: i32,
     unique_process_id: usize,
@@ -89,12 +87,7 @@ unsafe fn parse_spi(base: *const u8, len: usize) -> Vec<ProcRaw> {
                 let s = unsafe { std::slice::from_raw_parts(name.Buffer.0, name.Length as usize / 2) };
                 String::from_utf16_lossy(s)
             };
-            out.push(ProcRaw {
-                id: ProcId { pid, create_time: e.create_time as u64 },
-                image,
-                cpu_100ns: (e.kernel_time + e.user_time) as u64,
-                private_ws: e.working_set_private_size.max(0) as u64,
-            });
+            out.push(ProcRaw { id: ProcId { pid, create_time: e.create_time as u64 }, image });
         }
         if e.next_entry_offset == 0 {
             break;

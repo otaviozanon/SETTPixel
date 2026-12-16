@@ -23,31 +23,6 @@ pub fn wave_points(x0: f32, x1: f32, cy: f32, amp: f32, wavelength: f32, phase: 
         .collect()
 }
 
-/// A Catmull-Rom curve through `values` (0..=1), sampled `per_seg` times
-/// between neighbours. Passes through every value; stays within 0..=1.
-pub fn smooth(values: &[f32], per_seg: usize) -> Vec<f32> {
-    if values.len() < 2 || per_seg < 2 {
-        return values.to_vec();
-    }
-    let at = |i: isize| values[i.clamp(0, values.len() as isize - 1) as usize];
-    let mut out = Vec::with_capacity((values.len() - 1) * per_seg + 1);
-    for i in 0..values.len() as isize - 1 {
-        let (p0, p1, p2, p3) = (at(i - 1), at(i), at(i + 1), at(i + 2));
-        for j in 0..per_seg {
-            let t = j as f32 / per_seg as f32;
-            let (t2, t3) = (t * t, t * t * t);
-            let v = 0.5
-                * (2.0 * p1
-                    + (p2 - p0) * t
-                    + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2
-                    + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t3);
-            out.push(v.clamp(0.0, 1.0));
-        }
-    }
-    out.push(values[values.len() - 1]);
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -75,25 +50,4 @@ mod tests {
         assert!(wave_points(0.0, 50.0, 7.0, 0.0, 20.0, 1.3, 8.0).iter().all(|p| p.y == 7.0));
     }
 
-    #[test]
-    fn smooth_passes_through_every_value() {
-        let v = [0.1, 0.9, 0.2, 0.5];
-        let s = smooth(&v, 4);
-        assert_eq!(s.len(), 3 * 4 + 1);
-        for (i, x) in v.iter().enumerate() {
-            assert!((s[i * 4] - x).abs() < 1e-5);
-        }
-    }
-
-    #[test]
-    fn smooth_stays_in_range() {
-        let s = smooth(&[0.0, 1.0, 0.0, 1.0, 0.0], 8);
-        assert!(s.iter().all(|x| (0.0..=1.0).contains(x)));
-    }
-
-    #[test]
-    fn smooth_of_short_input_is_unchanged() {
-        assert_eq!(smooth(&[0.4], 4), vec![0.4]);
-        assert!(smooth(&[], 4).is_empty());
-    }
 }

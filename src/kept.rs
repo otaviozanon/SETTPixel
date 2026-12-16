@@ -29,6 +29,7 @@ pub fn read(file: &Path) -> io::Result<Vec<u8>> {
     }
 }
 
+#[cfg(test)]
 fn sealed(bytes: &[u8]) -> Option<Vec<u8>> {
     Some([SEALED, &protect(bytes, true)?].concat())
 }

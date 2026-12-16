@@ -206,10 +206,9 @@ fn needs_redraw(size: SizeClass, changed: bool, before: Option<crate::config::Rg
     changed && (size != SizeClass::Slim || before != after)
 }
 
-fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, Option<crate::render::shoulder::Edge>, f32) {
+fn shape_of(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, bool, f32) {
     let hang = island.shape == crate::config::Shape::Hanging || size == SizeClass::Slim;
-    let edge = hang.then_some(crate::render::shoulder::Edge::Top);
-    (corner_radius(island, size, scale), edge, crate::layout::shoulder_dip(island, size) * scale)
+    (corner_radius(island, size, scale), hang, crate::layout::shoulder_dip(island, size) * scale)
 }
 
 /// Whether the island brings its window in front of other topmost windows
@@ -1353,12 +1352,6 @@ impl App {
         }
         match e {
             AppEvent::ConfigChanged => self.reload_config(),
-            AppEvent::WorkArea => {
-                self.follow_work_area();
-                unsafe {
-                    SetTimer(Some(self.hwnd()), TIMER_AREA, AREA_AGAIN_MS, None);
-                }
-            }
             AppEvent::CloseIsland => self.collapse(),
             AppEvent::Tool(n) => {
                 self.on_tool(&n);
@@ -1382,7 +1375,6 @@ impl App {
             }
             AppEvent::Update(s) => self.on_update(s),
             AppEvent::InstallUpdate => self.install_update(),
-            AppEvent::ShowRequested => self.set_paused(false),
             AppEvent::ConfigError(e) => {
                 log::debug(&format!("config.toml: {e}"));
                 self.push_popup(PopupKind::Error(e.to_string()));

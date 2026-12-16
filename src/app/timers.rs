@@ -33,8 +33,6 @@ pub(super) const RECHECK_MS: u32 = 500;
 pub(super) const RECHECK_LOOKS: u32 = 6;
 /// Asks again for keys another program had.
 pub(super) const TIMER_KEYS: usize = 10;
-/// A second look at the work area: Windows can finish moving it a little later.
-pub(super) const TIMER_AREA: usize = 13;
 /// Windows has changed its colours: a look at the accent once they have settled.
 pub(super) const TIMER_ACCENT: usize = 15;
 pub(super) const ACCENT_WAIT_MS: u32 = 300;
@@ -42,7 +40,6 @@ pub(super) const ACCENT_WAIT_MS: u32 = 300;
 /// The timer runs only while a turn is still being given out.
 pub(super) const TIMER_SCROLL: usize = 14;
 pub(super) const SCROLL_FRAME_MS: u32 = 16;
-pub(super) const AREA_AGAIN_MS: u32 = 400;
 pub(super) const DAILY_MS: u32 = 30 * 60_000;
 /// The idle island while a timer runs.
 pub(super) const COUNTDOWN_MS: u32 = 1000;
@@ -66,13 +63,6 @@ impl App {
             TIMER_SCROLL => {
                 self.scroll_step();
                 Some(LRESULT(0))
-            }
-            TIMER_AREA => {
-                unsafe {
-                    let _ = KillTimer(Some(self.hwnd()), TIMER_AREA);
-                }
-                self.follow_work_area();
-                None
             }
             TIMER_IDLE => {
                 // The next minute (redrawing sets the timer again).
@@ -165,7 +155,6 @@ mod tests {
             TIMER_SETTLE,
             TIMER_RECHECK,
             TIMER_KEYS,
-            TIMER_AREA,
             TIMER_ACCENT,
             TIMER_SCROLL,
         ];

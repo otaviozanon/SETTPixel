@@ -47,14 +47,6 @@ impl RectF {
     pub fn inset(&self, d: f32) -> RectF {
         RectF { x: self.x + d, y: self.y + d, w: (self.w - 2.0 * d).max(0.0), h: (self.h - 2.0 * d).max(0.0) }
     }
-    /// A `px_w`×`px_h` bitmap at its own pixel size (at `scale`), centred
-    /// in this rect and moved onto whole device pixels: drawn there, it
-    /// maps 1:1, its pixels untouched.
-    pub fn centred_pixels(&self, px_w: u32, px_h: u32, scale: f32) -> RectF {
-        let (w, h) = (px_w as f32 / scale, px_h as f32 / scale);
-        let snap = |v: f32| (v * scale).round() / scale;
-        RectF { x: snap(self.x + (self.w - w) / 2.0), y: snap(self.y + (self.h - h) / 2.0), w, h }
-    }
 }
 
 /// Which size the island is showing.
@@ -234,19 +226,6 @@ mod tests {
                 assert_eq!(frame.top, monitor.top, "the slim line is at the very top");
             }
         }
-    }
-
-    #[test]
-    fn a_bitmap_sits_centred_at_its_own_pixel_size_on_whole_pixels() {
-        // A 24 px icon in a 20 DIP slot at 125%: 19.2 DIP, centred, snapped.
-        let r = RectF { x: 108.0, y: 12.0, w: 20.0, h: 20.0 }.centred_pixels(24, 24, 1.25);
-        assert_eq!(((r.w * 1.25).round(), (r.h * 1.25).round()), (24.0, 24.0));
-        for v in [r.x, r.y] {
-            let px = v * 1.25;
-            assert!((px - px.round()).abs() < 1e-3, "{v} is {px} px");
-        }
-        // Its centre stays within half a pixel of the slot's.
-        assert!(((r.x + r.w / 2.0) - 118.0).abs() <= 0.5 / 1.25 + 1e-4);
     }
 
     #[test]

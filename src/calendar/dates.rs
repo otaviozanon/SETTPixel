@@ -2,10 +2,9 @@
 //! weekday of the user's own Windows region.
 
 use crate::i18n::{tr, trf};
-use windows::Win32::Foundation::{FILETIME, SYSTEMTIME};
+use windows::Win32::Foundation::SYSTEMTIME;
 use windows::Win32::Globalization::{ENUM_DATE_FORMATS_FLAGS, GetDateFormatEx, GetLocaleInfoEx, LOCALE_IFIRSTDAYOFWEEK};
 use windows::Win32::System::SystemInformation::GetLocalTime;
-use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
 use windows::core::{HSTRING, PCWSTR};
 
 /// Cells in the month grid: six weeks always hold a month.
@@ -25,17 +24,6 @@ impl Day {
     pub fn today() -> Day {
         let t = unsafe { GetLocalTime() };
         Day { year: t.wYear.into(), month: t.wMonth as u8, day: t.wDay as u8 }
-    }
-
-    /// The local day of a file's time (100 ns since 1601, UTC).
-    pub fn of_file_time(t: u64) -> Option<Day> {
-        let ft = FILETIME { dwLowDateTime: t as u32, dwHighDateTime: (t >> 32) as u32 };
-        let (mut utc, mut local) = (SYSTEMTIME::default(), SYSTEMTIME::default());
-        unsafe {
-            FileTimeToSystemTime(&ft, &mut utc).ok()?;
-            SystemTimeToTzSpecificLocalTime(None, &utc, &mut local).ok()?;
-        }
-        Some(Day { year: local.wYear.into(), month: local.wMonth as u8, day: local.wDay as u8 })
     }
 
     /// Days since 1 January 1970.
