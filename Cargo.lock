@@ -406,7 +406,7 @@ dependencies = [
 
 [[package]]
 name = "settpixel"
-version = "1.0.2"
+version = "1.0.3"
 dependencies = [
  "chrono",
  "chrono-tz",

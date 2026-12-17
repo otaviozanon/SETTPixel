@@ -1,5 +1,5 @@
-﻿//! Updates from the project's releases on GitHub: looked for every ten
-//! minutes, fetched, and put in place when the user says so. The fetched file
+﻿//! Updates from the project's releases on GitHub: looked for once an hour,
+//! fetched, and put in place when the user says so. The fetched file
 //! is the release's own SETTPixel.exe, checked against the API's size and
 //! executable header before it is kept.
 
@@ -23,7 +23,7 @@ pub const PAGE: &str = "https://github.com/otaviozanon/SETTPixel";
 pub const SPONSOR: &str = "https://github.com/otaviozanon";
 const API: &str = "https://api.github.com/repos/otaviozanon/SETTPixel/releases/latest";
 const ASSET: &str = "SETTPixel.exe";
-const EVERY: Duration = Duration::from_secs(10 * 60);
+const EVERY: Duration = Duration::from_secs(60 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
 

@@ -139,7 +139,7 @@ pub fn pages() -> Vec<Page> {
             rows: vec![
                 heading(k!("Startup")),
                 row(k!("Start with Windows"), k!("Open SETTPixel when you sign in"), toggle("general", "start_with_windows", |c| c.general.start_with_windows)),
-                row(k!("Look for updates"), k!("On GitHub, every 10 minutes; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
+                row(k!("Look for updates"), k!("On GitHub, every hour; they are installed when you say so"), toggle("general", "updates", |c| c.general.updates)),
                 row(
                     k!("Show tray icon"),
                     k!("Without it, right-click the island for Settings and Quit"),

@@ -31,7 +31,7 @@ SETTPixel is a personal dynamic island. It sits at the top of the screen as a sm
   Files stay next to the originals and are never overwritten.
 
 - **Settings** - orange section headings, tabs on/off with drag reorder, themes, shortcuts, calendars, language (English / Português do Brasil), search across every page with highlighted matches, and updates. **Data & about** exports/imports `config.toml` and restores defaults.
-- **Updates** - checks the GitHub releases page every ten minutes, shows a notice when a newer `SETTPixel.exe` is ready, and installs it from the island, tray or Settings.
+- **Updates** - checks the GitHub releases page once an hour, shows a notice when a newer `SETTPixel.exe` is ready, and installs it from the island, tray or Settings.
 
 ## Download
 

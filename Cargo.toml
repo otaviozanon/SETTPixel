@@ -1,6 +1,6 @@
 [package]
 name = "settpixel"
-version = "1.0.2"
+version = "1.0.3"
 authors = ["Otavio Zanon", "Rover1218"]
 description = "SETTPixel: a light Dynamic-Island-style notch for Windows 11"
 license = "MIT"
