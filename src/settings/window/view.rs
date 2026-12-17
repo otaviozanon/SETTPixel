@@ -265,9 +265,9 @@ impl View {
     }
 
     /// Rebuilds the search results after the query or config/language changed.
+    /// The page keeps its scroll; callers reset it when the query changes.
     pub(super) fn sync_search(&mut self) {
         self.search_rows = crate::settings::search::results(&self.pages, &self.search.text);
-        self.scroll = 0.0;
     }
 
     /// The rows shown now: the page's own, or the search results.

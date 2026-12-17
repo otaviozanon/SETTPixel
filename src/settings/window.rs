@@ -531,6 +531,7 @@ impl Win {
                         self.view.search.let_go();
                     } else {
                         self.view.search.type_char(c);
+                        self.view.scroll = 0.0;
                         self.view.sync_search();
                     }
                 }
@@ -540,6 +541,7 @@ impl Win {
             WM_KEYDOWN if self.view.search.active() && wparam.0 as u16 == VK_ESCAPE.0 => {
                 self.view.search.text.clear();
                 self.view.search.let_go();
+                self.view.scroll = 0.0;
                 self.view.sync_search();
                 self.redraw();
                 return Some(LRESULT(0));

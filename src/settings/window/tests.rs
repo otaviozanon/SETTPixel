@@ -193,6 +193,20 @@ fn shown_tab_rows_have_a_drag_handle_in_order() {
 }
 
 #[test]
+fn rebuilding_search_results_keeps_the_page_scrolled() {
+    let mut v = view("General", Pointer::default());
+    v.scroll = 160.0;
+    v.clamp_scroll();
+    let before = v.scroll;
+    assert!(before > 0.0, "General page scrolls");
+    // Every Settings click saves the config and adopts it back the same way.
+    sync_tab_rows(&mut v.pages, &v.cfg.panels);
+    v.sync_search();
+    v.clamp_scroll();
+    assert_eq!(v.scroll, before);
+}
+
+#[test]
 fn searching_filters_rows_and_shows_the_search_box() {
     let mut v = view("General", Pointer::default());
     v.search = Field::typed("volume");

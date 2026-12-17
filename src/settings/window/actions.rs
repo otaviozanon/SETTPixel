@@ -140,6 +140,7 @@ impl Win {
             Hit::ClearSearch => {
                 self.view.search.text.clear();
                 self.view.search.focus(self.hwnd);
+                self.view.scroll = 0.0;
                 self.view.sync_search();
             }
             Hit::Slider(i, track) => {
