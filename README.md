@@ -8,7 +8,7 @@
 
 </div>
 
-SETTPixel is a personal fork of [PixelPerch](https://github.com/Rover1218/PixelPerch) by Rover1218 (MIT), rebranded and cut down for daily use. It sits at the top of the screen as a small pill with the SETTPixel icon (grey tile, yellow eyes); point at it and it opens.
+SETTPixel is a personal dynamic island. It sits at the top of the screen as a small pill with the SETTPixel icon (grey tile, yellow eyes); point at it and it opens.
 
 ## Features
 
@@ -20,15 +20,16 @@ SETTPixel is a personal fork of [PixelPerch](https://github.com/Rover1218/PixelP
 - **Calendar** - quick add in English and Portuguese: `18h00 cabeleireiro`, `12/12 às 18h`, `amanhã 9h30`, `sexta-feira que vem 15h`, `12 de dezembro às 18h`, `depois de amanhã 10h`, `daqui a 10 minutos`, `ao meio-dia`, `meia-noite`, `1º de janeiro`.
 - **Converter** (Tools) - images, media, subtitles and documents:
 
-  | Family | Outputs |
-  | --- | --- |
-  | Image | PNG, JPG, GIF, ICO, PDF, TIFF, BMP; several pictures into one PDF |
-  | Video / Audio | MP4, MP4 720p, M4A, MP3, WAV, FLAC |
-  | Subtitles | SRT, VTT, ASS from SRT/VTT/ASS/SSA |
-  | Office / PDF | PDF, Word, Excel, PowerPoint, RTF, TXT, JPG, PNG via Microsoft Office or LibreOffice |
-  | No Office needed | DOCX/DOCM/DOTX/ODT/EPUB to TXT or Markdown |
+  | Family           | Outputs                                                                              |
+  | ---------------- | ------------------------------------------------------------------------------------ |
+  | Image            | PNG, JPG, GIF, ICO, PDF, TIFF, BMP; several pictures into one PDF                    |
+  | Video / Audio    | MP4, MP4 720p, M4A, MP3, WAV, FLAC                                                   |
+  | Subtitles        | SRT, VTT, ASS from SRT/VTT/ASS/SSA                                                   |
+  | Office / PDF     | PDF, Word, Excel, PowerPoint, RTF, TXT, JPG, PNG via Microsoft Office or LibreOffice |
+  | No Office needed | DOCX/DOCM/DOTX/ODT/EPUB to TXT or Markdown                                           |
 
   Files stay next to the originals and are never overwritten.
+
 - **Settings** - orange section headings, tabs on/off with drag reorder, themes, shortcuts, calendars, language (English / Português do Brasil), search across every page with highlighted matches, and updates. **Data & about** exports/imports `config.toml` and restores defaults.
 - **Updates** - checks the GitHub releases page every ten minutes, shows a notice when a newer `SETTPixel.exe` is ready, and installs it from the island, tray or Settings.
 
@@ -38,20 +39,6 @@ Grab `SETTPixel.exe` from [Releases](../../releases/latest) and run it. Portable
 
 Requires Windows 11 x64.
 
-## Build
-
-Needs Rust with the Visual Studio C++ build tools.
-
-```powershell
-cargo test
-.\scripts\build.ps1
-```
-
-- `build.ps1` runs tests, moves a running/locked exe aside and builds `target\release\SETTPixel.exe`.
-- `.github/workflows/release.yml` runs on every push to `main`/`master`, bumps the next patch version from the last `v*` tag, builds and publishes `SETTPixel.exe`.
-- Timer chimes live in `res\sounds`; regenerate with `python scripts/make-sounds.py`.
-- Run `scripts\smoke-test.md` after UI changes.
-
 ## Licence
 
-[MIT](LICENSE). Original work Copyright (c) 2026 Rover1218. SETTPixel changes Copyright (c) 2026 Otavio Zanon. Third-party logos in `res/brands` belong to their owners.
+[MIT](LICENSE). Original work Copyright (c) 2026 Otavio Zanon. Third-party logos in `res/brands` belong to their owners.
