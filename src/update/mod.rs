@@ -1,7 +1,7 @@
 ﻿//! Updates from the project's releases on GitHub: looked for every ten
-//! minutes, fetched, and put in place when the user says so. Nothing is run
-//! that isn't signed with the project's own key. The copy from the Microsoft
-//! Store does none of this: the Store updates it.
+//! minutes, fetched, and put in place when the user says so. The fetched file
+//! is the release's own SETTPixel.exe, checked against the API's size and
+//! executable header before it is kept.
 
 pub mod offer;
 
@@ -21,13 +21,8 @@ use offer::{Found, Offer};
 pub const PAGE: &str = "https://github.com/otaviozanon/SETTPixel";
 /// Where people can support the project with a coffee or a monthly amount.
 pub const SPONSOR: &str = "https://github.com/otaviozanon";
-/// Where the newest release keeps its files. Set while building to try
-/// updates without GitHub.
-const FEED: &str = match option_env!("SETTPIXEL_FEED") {
-    Some(f) => f,
-    None => "https://github.com/otaviozanon/SETTPixel/releases/latest/download/",
-};
-const SETUP: &str = "SETTPixel-Setup.exe";
+const API: &str = "https://api.github.com/repos/otaviozanon/SETTPixel/releases/latest";
+const ASSET: &str = "SETTPixel.exe";
 const EVERY: Duration = Duration::from_secs(10 * 60);
 /// After signing in, the network takes a moment.
 const FIRST: Duration = Duration::from_secs(20);
@@ -125,32 +120,32 @@ fn run(tx: &EventSender, asked: &Receiver<()>, by_itself: bool) {
     }
 }
 
-/// The setup that lies there, if it is still the one of `offer`.
+/// The release executable that lies there, if it is still the one of `offer`.
 fn fetched(offer: &Offer) -> Option<Vec<u8>> {
-    std::fs::read(folder().join(SETUP)).ok().filter(|f| offer.matches(f))
+    std::fs::read(folder().join(ASSET)).ok().filter(|f| offer.matches(f))
 }
 
-/// Looks at the newest release, and fetches its setup if it is newer.
+/// Looks at the newest release, and fetches its SETTPixel.exe if it is newer.
 fn look(ready: &Option<Offer>) -> Result<Status, String> {
     let net = Net::new().map_err(|e| e.to_string())?;
-    let json = net.json(&format!("{FEED}update.json")).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
+    let json = net.json(API).map_err(|e| e.to_string())?.ok_or("no release to be found")?;
     let offer = match offer::read(json, offer::current()) {
         Found::Latest => return Ok(Status::Latest),
-        Found::Refused => return Err("the release isn't signed by the project".into()),
+        Found::Refused => return Err("the newest release has no SETTPixel.exe".into()),
         Found::Newer(o) => o,
     };
     if ready.as_ref() == Some(&offer) && fetched(&offer).is_some() {
         return Ok(Status::Ready(offer));
     }
-    let file = net.bytes(&format!("{FEED}{SETUP}")).map_err(|e| e.to_string())?.ok_or("the release has no setup")?;
+    let file = net.bytes(&offer.url).map_err(|e| e.to_string())?.ok_or("the release has no SETTPixel.exe")?;
     if !offer.matches(&file) {
-        return Err("the setup isn't the one the release speaks of".into());
+        return Err("the download isn't the release's SETTPixel.exe".into());
     }
-    std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join(SETUP), file)).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(folder()).and_then(|_| std::fs::write(folder().join(ASSET), file)).map_err(|e| e.to_string())?;
     Ok(Status::Ready(offer))
 }
 
-/// Starts the fetched setup; it waits for this program to end, takes its
+/// Starts the fetched release; it waits for this program to end, takes its
 /// place and starts it again.
 pub fn install() -> Result<(), String> {
     let Status::Ready(offer) = status() else { return Err(tr("There is no update").into()) };
@@ -160,13 +155,13 @@ pub fn install() -> Result<(), String> {
         return Err(tr("The update is being fetched again").into());
     };
     // Outside our folder, which it works on.
-    let setup = std::env::temp_dir().join(SETUP);
-    std::fs::write(&setup, file).map_err(|e| e.to_string())?;
+    let next = std::env::temp_dir().join(ASSET);
+    std::fs::write(&next, file).map_err(|e| e.to_string())?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().ok_or("no folder")?;
     let from = folder().join("from.txt");
     let _ = std::fs::write(&from, env!("CARGO_PKG_VERSION"));
-    install::start_setup(&setup, crate::setup::UPDATE, dir).inspect_err(|_| {
+    install::start_setup(&next, crate::setup::UPDATE, dir).inspect_err(|_| {
         // Nothing was tried, so the next start has nothing to report.
         let _ = std::fs::remove_file(&from);
     })
@@ -192,10 +187,10 @@ pub fn finish() -> Option<Finished> {
     let dir = folder();
     let from = std::fs::read_to_string(dir.join("from.txt")).ok()?;
     net::spawn("update-tidy", move || {
-        // The setup that started us is about to end.
+        // The copy of the new version that started us is about to end.
         for _ in 0..20 {
-            let setup = std::env::temp_dir().join(SETUP);
-            if (!setup.exists() || std::fs::remove_file(&setup).is_ok()) && std::fs::remove_dir_all(&dir).is_ok() {
+            let next = std::env::temp_dir().join(ASSET);
+            if (!next.exists() || std::fs::remove_file(&next).is_ok()) && std::fs::remove_dir_all(&dir).is_ok() {
                 return;
             }
             std::thread::sleep(Duration::from_millis(500));
@@ -210,7 +205,7 @@ mod tests {
     use super::*;
 
     fn offer() -> Offer {
-        let json = serde_json::from_str(offer::SIGNED).unwrap();
+        let json = serde_json::from_str(offer::RELEASE).unwrap();
         let Found::Newer(o) = offer::read(json, [0, 0, 0]) else { panic!() };
         o
     }

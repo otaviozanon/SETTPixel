@@ -1,6 +1,6 @@
-//! Setting SETTPixel up on a PC. There is one program: released as
-//! SETTPixel-Setup.exe it opens a window that puts a copy of itself where
-//! the user wants it; that copy is the app, and can update and remove itself.
+//! Setting SETTPixel up on a PC. One program: with `--install-to` (or a
+//! "setup" filename) it opens a window that puts a copy of itself where the
+//! user wants it; that copy is the app, and can update and remove itself.
 
 pub mod install;
 pub mod window;

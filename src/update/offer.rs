@@ -1,15 +1,12 @@
-﻿//! What a release says about its setup file, and whether to believe it: only
-//! with a signature of the project's own key (scripts/sign-update.ps1).
+﻿//! The newest GitHub release, as far as the app cares: its tag and the
+//! `SETTPixel.exe` asset to fetch. Integrity is GitHub over TLS plus the
+//! expected executable shape.
 
 use serde::Deserialize;
-use windows::Win32::Security::Cryptography::{
-    BCRYPT_ALG_HANDLE, BCRYPT_ECCPUBLIC_BLOB, BCRYPT_ECDSA_P256_ALG_HANDLE, BCRYPT_ECDSA_PUBLIC_P256_MAGIC, BCRYPT_FLAGS, BCRYPT_KEY_HANDLE, BCRYPT_SHA256_ALG_HANDLE,
-    BCryptDestroyKey, BCryptHash, BCryptImportKeyPair, BCryptVerifySignature,
-};
 
-/// The key's public half: X and Y, in hex.
-const KEY: &str = include_str!("../../res/update-key.txt");
-/// A setup file is about 2 MB; nothing near this is one.
+const ASSET: &str = "SETTPixel.exe";
+/// The release executable is about 2 MB; anything near these bounds isn't one.
+const MIN_SIZE: u64 = 300 * 1024;
 const MAX_SIZE: u64 = 30 * 1024 * 1024;
 
 pub type Version = [u32; 3];
@@ -27,56 +24,23 @@ pub fn current() -> Version {
 
 #[derive(Deserialize)]
 struct Raw {
-    version: String,
-    size: u64,
-    sha256: String,
-    signature: String,
+    tag_name: String,
+    assets: Vec<Asset>,
 }
 
-/// A believed offer of a newer version.
+#[derive(Deserialize)]
+struct Asset {
+    name: String,
+    size: u64,
+    browser_download_url: String,
+}
+
+/// A newer version, with where its executable lies.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Offer {
     pub version: String,
+    pub url: String,
     size: u64,
-    sha256: String,
-}
-
-fn signed_text(r: &Raw) -> String {
-    format!("SETTPixel update\n{}\n{}\n{}", r.version, r.size, r.sha256)
-}
-
-fn unhex(s: &str) -> Option<Vec<u8>> {
-    let s = s.trim().as_bytes();
-    (s.len() % 2 == 0).then_some(())?;
-    s.chunks(2).map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect()
-}
-
-fn sha256(data: &[u8]) -> Option<[u8; 32]> {
-    let mut out = [0u8; 32];
-    unsafe { BCryptHash(BCRYPT_ALG_HANDLE(BCRYPT_SHA256_ALG_HANDLE.0), None, data, &mut out) }.is_ok().then_some(out)
-}
-
-fn signed_by(key: &str, text: &[u8], signature: &str) -> bool {
-    let (Some(point), Some(sig), Some(hash)) = (unhex(key), unhex(signature), sha256(text)) else { return false };
-    if point.len() != 64 || sig.len() != 64 {
-        return false;
-    }
-    let blob = [&BCRYPT_ECDSA_PUBLIC_P256_MAGIC.to_le_bytes()[..], &32u32.to_le_bytes(), &point].concat();
-    unsafe {
-        let mut k = BCRYPT_KEY_HANDLE::default();
-        if BCryptImportKeyPair(BCRYPT_ECDSA_P256_ALG_HANDLE, None, BCRYPT_ECCPUBLIC_BLOB, &mut k, &blob, 0).is_err() {
-            return false;
-        }
-        let good = BCryptVerifySignature(k, None, &hash, &sig, BCRYPT_FLAGS(0)).is_ok();
-        let _ = BCryptDestroyKey(k);
-        good
-    }
-}
-
-/// The offer in `json`, if it is the project's own.
-fn believed(json: serde_json::Value) -> Option<Raw> {
-    let r: Raw = serde_json::from_value(json).ok()?;
-    (r.size <= MAX_SIZE && signed_by(KEY, signed_text(&r).as_bytes(), &r.signature)).then_some(r)
 }
 
 /// What became of a look at the newest release.
@@ -84,31 +48,33 @@ fn believed(json: serde_json::Value) -> Option<Raw> {
 pub enum Found {
     Newer(Offer),
     Latest,
-    /// Not signed by the project, or not an offer at all.
+    /// Not a release with the expected asset, or not a release at all.
     Refused,
 }
 
 pub fn read(json: serde_json::Value, now: Version) -> Found {
-    match believed(json) {
-        None => Found::Refused,
-        Some(r) => match version_of(&r.version) {
-            Some(v) if v > now => Found::Newer(Offer { version: r.version, size: r.size, sha256: r.sha256 }),
-            Some(_) => Found::Latest,
-            None => Found::Refused,
-        },
+    let Ok(r) = serde_json::from_value::<Raw>(json) else { return Found::Refused };
+    let Some(version) = version_of(r.tag_name.trim_start_matches(['v', 'V'])) else { return Found::Refused };
+    let Some(asset) = r.assets.into_iter().find(|a| a.name == ASSET) else { return Found::Refused };
+    if !(MIN_SIZE..=MAX_SIZE).contains(&asset.size) || asset.browser_download_url.is_empty() {
+        return Found::Refused;
+    }
+    if version > now {
+        Found::Newer(Offer { version: format!("{}.{}.{}", version[0], version[1], version[2]), url: asset.browser_download_url, size: asset.size })
+    } else {
+        Found::Latest
     }
 }
 
 impl Offer {
-    /// `file` is the very setup file the offer is about.
+    /// `file` is the executable GitHub said this release has.
     pub fn matches(&self, file: &[u8]) -> bool {
-        file.len() as u64 == self.size && sha256(file).is_some_and(|h| unhex(&self.sha256).as_deref() == Some(&h[..]))
+        file.len() as u64 == self.size && file.starts_with(b"MZ")
     }
 }
 
-/// Made by sign-update.ps1 for a file with the words "not a program".
 #[cfg(test)]
-pub const SIGNED: &str = r#"{"version":"0.0.1","size":13,"sha256":"677c93aa613cf4ca6ad3b1083a7bbec27e691668a5eecb02e08a93ff55049589","signature":"61cde57ddbb44a8911345abe371229de4f62e01c91bdaa1a76b58e44db1a4d5474cf79659764f3837c26cb043586349b51e68b9b3dba4f36ef90c1f84970382b"}"#;
+pub const RELEASE: &str = r#"{"tag_name":"v0.0.1","assets":[{"name":"SETTPixel.exe","size":400000,"browser_download_url":"https://example.invalid/SETTPixel.exe"}]}"#;
 
 #[cfg(test)]
 mod tests {
@@ -126,20 +92,22 @@ mod tests {
     }
 
     #[test]
-    fn a_signed_offer_is_taken_only_when_it_is_newer() {
-        let Found::Newer(o) = look(SIGNED, [0, 0, 0]) else { panic!("refused") };
+    fn a_release_with_the_exe_is_taken_only_when_it_is_newer() {
+        let Found::Newer(o) = look(RELEASE, [0, 0, 0]) else { panic!("refused") };
         assert_eq!(o.version, "0.0.1");
-        assert!(o.matches(b"not a program"));
-        assert!(!o.matches(b"not a programm") && !o.matches(b"not a prograM"));
-        assert_eq!(look(SIGNED, [0, 0, 1]), Found::Latest);
-        assert_eq!(look(SIGNED, [1, 0, 0]), Found::Latest);
+        let mut exe = b"MZ".to_vec();
+        exe.resize(400_000, 0);
+        assert!(o.matches(&exe));
+        assert!(!o.matches(&exe[1..]) && !o.matches(b"not a program"));
+        assert_eq!(look(RELEASE, [0, 0, 1]), Found::Latest);
+        assert_eq!(look(RELEASE, [1, 0, 0]), Found::Latest);
     }
 
     #[test]
-    fn a_changed_offer_is_refused() {
-        assert_eq!(look(&SIGNED.replace("0.0.1", "9.0.0"), [0, 0, 0]), Found::Refused);
-        assert_eq!(look(&SIGNED.replace("\"size\":13", "\"size\":14"), [0, 0, 0]), Found::Refused);
-        assert_eq!(look(&SIGNED.replace("\"signature\":\"", "\"signature\":\"00"), [0, 0, 0]), Found::Refused);
+    fn a_release_without_the_exe_is_refused() {
+        assert_eq!(look(&RELEASE.replace("SETTPixel.exe", "setup.exe"), [0, 0, 0]), Found::Refused);
+        assert_eq!(look(&RELEASE.replace("v0.0.1", "nightly"), [0, 0, 0]), Found::Refused);
+        assert_eq!(look(&RELEASE.replace("400000", "10"), [0, 0, 0]), Found::Refused);
         assert_eq!(look("[]", [0, 0, 0]), Found::Refused);
     }
 }

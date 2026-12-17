@@ -30,13 +30,11 @@ SETTPixel is a personal fork of [PixelPerch](https://github.com/Rover1218/PixelP
 
   Files stay next to the originals and are never overwritten.
 - **Settings** - orange section headings, tabs on/off with drag reorder, themes, shortcuts, calendars, language (English / Português do Brasil), search across every page with highlighted matches, and updates. **Data & about** exports/imports `config.toml` and restores defaults.
-- **Updates** - signed GitHub release feed, checked and installed from Settings.
+- **Updates** - checks the GitHub releases page every ten minutes, shows a notice when a newer `SETTPixel.exe` is ready, and installs it from the island, tray or Settings.
 
 ## Download
 
-Grab `SETTPixel.exe` from Releases and run it. Portable single executable; no installer or runtime needed. Settings live in `data\config.toml` next to the exe.
-
-Renamed to `SETTPixel-Setup.exe`, the same exe installs, updates and uninstalls itself.
+Grab `SETTPixel.exe` from [Releases](../../releases/latest) and run it. Portable single executable; no installer or runtime needed. Settings live in `data\config.toml` next to the exe.
 
 Requires Windows 11 x64.
 
@@ -50,7 +48,7 @@ cargo test
 ```
 
 - `build.ps1` runs tests, moves a running/locked exe aside and builds `target\release\SETTPixel.exe`.
-- `release.ps1 -Version x.y.z` builds and signs the release files and portable zip. Updates are checked against `res/update-key.txt`; the private half lives in `..\SETTPixel-Keys\update-key.txt` and should be backed up.
+- `.github/workflows/release.yml` runs on every push to `main`/`master`, bumps the next patch version from the last `v*` tag, builds and publishes `SETTPixel.exe`.
 - Timer chimes live in `res\sounds`; regenerate with `python scripts/make-sounds.py`.
 - Run `scripts\smoke-test.md` after UI changes.
 

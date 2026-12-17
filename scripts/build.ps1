@@ -1,6 +1,6 @@
 # Tests, then builds target\release\SETTPixel.exe for local use.
 # A running exe locks the file, so it is moved aside to SETTPixel.old.exe
-# before building. For signed installers/updates use release.ps1 instead.
+# before building. Releases are made by .github/workflows/release.yml.
 param([switch]$SkipTests)
 
 Set-Location (Split-Path $PSScriptRoot -Parent)
