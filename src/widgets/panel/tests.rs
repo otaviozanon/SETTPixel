@@ -113,6 +113,31 @@ fn the_idle_timer_offers_quick_starts_wheels_and_start() {
 }
 
 #[test]
+fn the_closed_island_countdown_marks_a_paused_timer() {
+    let mut w = WidgetsPanel::new();
+    assert_eq!(w.countdown(), None);
+    w.timer = Timer { state: State::Running { end: now_ms() + 90_000 }, seconds: 300, run: 1 };
+    let running = w.countdown().expect("running");
+    assert!(!running.paused);
+    w.timer = Timer { state: State::Paused { left: 90_000 }, seconds: 300, run: 1 };
+    assert_eq!(w.countdown(), Some(crate::panels::Countdown { text: "1:30".into(), paused: true }));
+    w.timer = Timer { state: State::Done, seconds: 300, run: 1 };
+    assert_eq!(w.countdown(), None);
+}
+
+#[test]
+fn the_finished_timer_offers_one_more_minute_and_dismiss() {
+    let mut w = WidgetsPanel::new();
+    w.timer = Timer { state: State::Done, seconds: 300, run: 1 };
+    let mut hits = Vec::new();
+    crate::ui::painter::shot::take("widgets-timer-done", 300, 200, |p| {
+        w.draw_timer(p, RectF { x: 0.0, y: 0.0, w: 300.0, h: 200.0 }, &mut hits);
+    });
+    assert!(hits.iter().any(|h| h.action == Action::Widget(WidgetAction::AddMinute)));
+    assert!(hits.iter().any(|h| h.action == Action::Widget(WidgetAction::Stop)));
+}
+
+#[test]
 fn the_running_timer_ring_fits_its_narrower_tile() {
     let inner = RectF { x: 0.0, y: 0.0, w: 120.0, h: 170.0 };
     let ring = super::ring_size(inner);

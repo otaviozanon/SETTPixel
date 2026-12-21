@@ -148,6 +148,10 @@ impl Panel for WidgetsPanel {
                 self.pomodoro = None;
                 self.save_timer();
             }
+            WidgetAction::AddMinute => {
+                self.pomodoro = None;
+                self.start_timer_seconds(60, ctx);
+            }
         }
         true
     }
@@ -254,7 +258,8 @@ impl Panel for WidgetsPanel {
         std::mem::take(&mut self.popups)
     }
 
-    fn countdown(&self) -> Option<String> {
-        matches!(self.timer.state, State::Running { .. }).then(|| left_text(self.timer.left(now_ms()).unwrap_or(0)))
+    fn countdown(&self) -> Option<crate::panels::Countdown> {
+        let left = self.timer.left(now_ms())?;
+        Some(crate::panels::Countdown { text: left_text(left), paused: matches!(self.timer.state, State::Paused { .. }) })
     }
 }

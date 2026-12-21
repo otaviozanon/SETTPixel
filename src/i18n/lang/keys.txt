@@ -1,3 +1,4 @@
++1 min
 +{} more
 1 event
 1 result for "{}"
@@ -156,6 +157,7 @@ Graphite
 Hanging
 Hanging joins the top edge like a laptop notch
 Heavy rain
+Height of the closed island while music plays
 Hidden
 Hidden (password). Click to copy it again.
 Hidden on screen and encrypted for your Windows account
@@ -330,6 +332,8 @@ Pinned items are always kept
 Play
 Player
 Player to follow
+Playing height
+Playing width
 Plays once at the volume above
 Pomodoro
 Pomodoro break
@@ -539,6 +543,7 @@ Wi-Fi
 Wi-Fi is off
 Wider while music plays, with the title and artist beside the cover
 Widgets
+Width of the closed island while music plays
 Windows Security
 Windows Update
 Windows accent colour
@@ -565,7 +570,7 @@ Yesterday
 Your calendars
 Your info
 Your {} minute timer
-Your {} second timer
+Your {} timer
 Yours
 min
 now

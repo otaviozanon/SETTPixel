@@ -87,6 +87,7 @@ impl App {
             log::debug(&format!("place failed: {e}"));
         }
         self.redraw();
+        self.update_bars();
     }
 
     /// Dragged files go to the tabs there are.

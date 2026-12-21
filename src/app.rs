@@ -178,7 +178,7 @@ pub struct App {
     mutex: HANDLE,
 }
 
-fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
+fn make_panel(id: PanelId, tx: &EventSender, widgets: &crate::config::WidgetsCfg) -> Box<dyn Panel> {
     match id {
         PanelId::Music => Box::new(MusicPanel::new(tx.clone())),
         PanelId::Ai => Box::new(crate::ai::panel::AiPanel::default()),
@@ -186,7 +186,7 @@ fn make_panel(id: PanelId, tx: &EventSender) -> Box<dyn Panel> {
         PanelId::Todo => Box::new(crate::todo::panel::TodoPanel::new()),
         PanelId::Notes => Box::new(crate::notes::panel::NotesPanel::new()),
         PanelId::Shelf => Box::new(crate::shelf::panel::ShelfPanel::new()),
-        PanelId::Widgets => Box::new(crate::widgets::panel::WidgetsPanel::resume(tx.clone())),
+        PanelId::Widgets => Box::new(crate::widgets::panel::WidgetsPanel::resume(tx.clone(), widgets)),
         PanelId::Wallpapers => Box::new(crate::wallpaper::panel::WallPanel::new()),
         PanelId::Search => Box::new(crate::search::panel::SearchPanel::new()),
         PanelId::Tools => Box::new(tools::panel::ToolsPanel::new()),
@@ -206,11 +206,11 @@ fn tray_visible(cfg: &Config) -> bool {
 
 /// Builds panels in config order, reusing existing ones (they keep their
 /// state and background services).
-fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSender) -> Vec<Box<dyn Panel>> {
+fn arrange_panels(ids: &[PanelId], mut old: Vec<Box<dyn Panel>>, tx: &EventSender, widgets: &crate::config::WidgetsCfg) -> Vec<Box<dyn Panel>> {
     ids.iter()
         .map(|id| match old.iter().position(|p| p.id() == *id) {
             Some(i) => old.swap_remove(i),
-            None => make_panel(*id, tx),
+            None => make_panel(*id, tx, widgets),
         })
         .collect()
 }
@@ -236,7 +236,7 @@ impl App {
         let explorer_restarted = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         crate::calendar::feeds::set_notes(cfg.calendar.notes);
         crate::music::session::set_player(&cfg.music.player);
-        let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx);
+        let panels = arrange_panels(&panel_ids(&cfg), Vec::new(), &tx, &cfg.widgets);
         config::watch::spawn(config::data_dir(), tx.clone());
         let mut app = App {
             cfg: ConfigHolder { current: cfg },
@@ -319,6 +319,7 @@ impl App {
         }
         app.apply_autostart();
         app.look_at_wallpaper(false);
+        app.take_panel_popups();
         match update::finish() {
             Some(Finished::New) => app.note(GLYPH_UPDATE, tr("Updated"), &trf("This is SETTPixel {}", &[&env!("CARGO_PKG_VERSION")])),
             Some(Finished::Not) => app.push_popup(PopupKind::Error(tr("The update couldn't be put in place. Nothing has changed.").into())),
@@ -491,6 +492,21 @@ mod tests {
         let step = ease_gaze((0.0, 0.0), (1.0, 0.0));
         assert!(step.0 > 0.0 && step.0 < 1.0);
         assert_eq!(ease_gaze((0.99, 0.0), (1.0, 0.0)), (1.0, 0.0), "settles");
+    }
+
+    #[test]
+    fn the_equaliser_bars_follow_the_playing_size() {
+        let small = crate::config::IslandCfg { music_w: 140.0, music_h: 26.0, ..crate::config::IslandCfg::default() };
+        let (x, y, h, _) = bars_spot(&small, SizeClass::Playing, 1.0);
+        let (w, hgt) = crate::layout::island_size_dip(&small, SizeClass::Playing);
+        assert!(x >= 0.0 && x + LIVE_BARS_W <= w, "inside the width: {x} + {LIVE_BARS_W} > {w}");
+        assert!(y >= 0.0 && y + h <= hgt, "inside the height: {y} + {h} > {hgt}");
+        let wide = crate::config::IslandCfg { music_w: 260.0, ..small.clone() };
+        let (wx, wy, _, _) = bars_spot(&wide, SizeClass::Playing, 1.0);
+        let tall = crate::config::IslandCfg { music_h: 44.0, ..small };
+        let (_, ty, _, _) = bars_spot(&tall, SizeClass::Playing, 1.0);
+        assert!(wx > x, "wider island moves the bars right");
+        assert!(ty > y, "taller island centres the bars lower");
     }
 
     #[test]

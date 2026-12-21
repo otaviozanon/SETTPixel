@@ -142,6 +142,13 @@ pub struct StripIndicator {
     pub badge: Option<String>,
 }
 
+/// A countdown to show on the closed island while nothing plays.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Countdown {
+    pub text: String,
+    pub paused: bool,
+}
+
 /// One tab of the expanded island. Bool returns mean "needs redraw".
 pub trait Panel {
     fn id(&self) -> PanelId;
@@ -203,7 +210,7 @@ pub trait Panel {
         Vec::new()
     }
     /// A countdown to show on the closed island while nothing plays.
-    fn countdown(&self) -> Option<String> {
+    fn countdown(&self) -> Option<Countdown> {
         None
     }
     /// Something live to show on the closed island (music playing).

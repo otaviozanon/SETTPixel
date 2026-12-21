@@ -99,7 +99,7 @@ impl App {
             self.tab_slide = TabSlide::default();
             let active_id = old_order.get(self.active).copied();
             let old = std::mem::take(&mut self.panels);
-            self.panels = arrange_panels(&new_order, old, &self.tx);
+            self.panels = arrange_panels(&new_order, old, &self.tx, &cfg.widgets);
             self.active = active_id.and_then(|id| self.panels.iter().position(|p| p.id() == id)).unwrap_or(0);
         }
         self.update_foreground_watch();
@@ -111,6 +111,7 @@ impl App {
         self.refresh_monitor();
         self.apply_visibility();
         self.update_sources();
+        self.take_panel_popups();
         self.redraw();
     }
 

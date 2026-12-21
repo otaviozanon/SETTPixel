@@ -31,6 +31,7 @@ pub fn rest_size(presence: Presence, live: bool, idle: Idle, music_line: bool, m
         (Presence::Slim, _, _) | (_, false, Idle::Line | Idle::Hidden) => SizeClass::Slim,
         (_, true, _) if music_line => SizeClass::Slim,
         (_, true, _) if music_title => SizeClass::Music,
+        (_, true, _) => SizeClass::Playing,
         (_, false, Idle::Clock | Idle::Icon) => SizeClass::Idle,
         _ => SizeClass::Collapsed,
     }
@@ -134,7 +135,7 @@ mod tests {
         assert_eq!(rest_size(Presence::Normal, false, Idle::Icon, false, false), SizeClass::Idle);
         assert_eq!(rest_size(Presence::Normal, false, Idle::Line, false, false), SizeClass::Slim);
         assert_eq!(rest_size(Presence::Normal, false, Idle::Pill, false, false), SizeClass::Collapsed);
-        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false, false), SizeClass::Collapsed);
+        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false, false), SizeClass::Playing);
         assert_eq!(rest_size(Presence::Slim, true, Idle::Clock, false, false), SizeClass::Slim);
     }
 
@@ -158,7 +159,7 @@ mod tests {
         assert_eq!(rest_size(Presence::Normal, true, Idle::Clock, true, false), SizeClass::Slim);
         // Without music the idle choice still decides.
         assert_eq!(rest_size(Presence::Normal, false, Idle::Clock, true, false), SizeClass::Idle);
-        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false, false), SizeClass::Collapsed);
+        assert_eq!(rest_size(Presence::Normal, true, Idle::Line, false, false), SizeClass::Playing);
     }
 
     #[test]

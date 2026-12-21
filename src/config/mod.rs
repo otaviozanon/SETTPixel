@@ -146,6 +146,9 @@ pub struct IslandCfg {
     pub idle: Idle,
     pub slim_w: f32,
     pub slim_h: f32,
+    /// Width and height of the closed island while music plays.
+    pub music_w: f32,
+    pub music_h: f32,
     /// The closed island in its theme's colour, solid: what is behind it
     /// doesn't show through (the music's colour still does).
     pub solid: bool,
@@ -184,6 +187,8 @@ impl Default for IslandCfg {
             idle: Idle::Icon,
             slim_w: 120.0,
             slim_h: 6.0,
+            music_w: 200.0,
+            music_h: 34.0,
             solid: false,
             opacity: None,
             music_line: false,
@@ -754,6 +759,7 @@ tint = true
         assert_eq!(i.hover_delay_ms, 250);
         assert_eq!(i.dodge, Dodge::Slim);
         assert_eq!((i.slim_w, i.slim_h), (120.0, 6.0));
+        assert_eq!((i.music_w, i.music_h), (200.0, 34.0));
         assert_eq!(parse("[island]
 dodge = \"off\"").unwrap().island.dodge, Dodge::Off);
     }

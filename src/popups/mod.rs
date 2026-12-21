@@ -181,7 +181,7 @@ pub fn popup_content(k: &PopupKind) -> PopupContent {
             let detail = if *seconds >= 60 && seconds % 60 == 0 {
                 trf("Your {} minute timer", &[&(*seconds / 60)])
             } else {
-                trf("Your {} second timer", &[seconds])
+                trf("Your {} timer", &[&crate::widgets::timer::left_text(u64::from(*seconds) * 1000)])
             };
             ('\u{E916}', tr("Time's up").into(), detail, None)
         }
@@ -264,6 +264,15 @@ mod tests {
         assert_eq!((c.title.as_str(), c.detail.as_str(), c.level), ("Buds", "Connected · 80%", None));
         let n = popup_content(&PopupKind::Bluetooth { name: "Mouse".into(), battery: None });
         assert_eq!(n.detail, "Connected");
+    }
+
+    #[test]
+    fn timer_popup_shows_mixed_lengths_as_a_clock() {
+        let detail = |seconds| popup_content(&PopupKind::Timer { seconds }).detail;
+        assert_eq!(detail(300), "Your 5 minute timer");
+        assert_eq!(detail(90), "Your 1:30 timer");
+        assert_eq!(detail(45), "Your 0:45 timer");
+        assert_eq!(detail(3661), "Your 1:01:01 timer");
     }
 
     #[test]

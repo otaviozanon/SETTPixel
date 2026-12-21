@@ -145,7 +145,7 @@ pub(super) fn ease_gaze(now: (f32, f32), want: (f32, f32)) -> (f32, f32) {
 }
 
 /// The closed island with nothing going on: what `mode` asks for.
-pub(super) fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, mode: crate::config::Idle, gaze: (f32, f32)) {
+pub(super) fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<crate::panels::Countdown>, mode: crate::config::Idle, gaze: (f32, f32)) {
     match mode {
         crate::config::Idle::Icon => draw_idle_icon(p, area, theme, dot, countdown, gaze),
         crate::config::Idle::Clock => draw_idle_clock(p, area, theme, dot, countdown),
@@ -155,15 +155,15 @@ pub(super) fn draw_idle(p: &mut Painter, area: RectF, theme: &crate::config::The
 
 /// Just our icon: centred, with the timer's countdown or a dot beside it
 /// when there is one.
-pub(super) fn draw_idle_icon(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>, gaze: (f32, f32)) {
+pub(super) fn draw_idle_icon(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<crate::panels::Countdown>, gaze: (f32, f32)) {
     let side = (area.h - 10.0).clamp(14.0, 20.0);
-    let st = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.accent, ..TextStyle::default() };
     if let Some(cd) = countdown {
-        let w = p.text_width(&cd, &st).ceil() + 1.0;
+        let st = TextStyle { size: IDLE_TEXT, weight: 600, color: if cd.paused { theme.subtext } else { theme.accent }, ..TextStyle::default() };
+        let w = p.text_width(&cd.text, &st).ceil() + 1.0;
         let total = side + 6.0 + w;
         let x = area.x + (area.w - total) / 2.0;
         draw_app_icon(p, RectF { x, y: area.y + (area.h - side) / 2.0, w: side, h: side }, gaze);
-        p.text(&cd, RectF { x: x + side + 6.0, y: area.y, w, h: area.h }, &st);
+        p.text(&cd.text, RectF { x: x + side + 6.0, y: area.y, w, h: area.h }, &st);
         return;
     }
     let mark = match &dot {
@@ -182,10 +182,11 @@ pub(super) fn draw_idle_icon(p: &mut Painter, area: RectF, theme: &crate::config
 
 /// The clock with the time, the day (or what is left of a running timer),
 /// and a dot for unread notifications.
-pub(super) fn draw_idle_clock(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<String>) {
+pub(super) fn draw_idle_clock(p: &mut Painter, area: RectF, theme: &crate::config::Theme, dot: Option<crate::panels::StripIndicator>, countdown: Option<crate::panels::Countdown>) {
     let time = clock::clock_text().0;
-    let soft_color = if countdown.is_some() { theme.accent } else { theme.subtext };
-    let day = countdown.unwrap_or_else(clock::day_text);
+    let paused = countdown.as_ref().is_some_and(|c| c.paused);
+    let soft_color = if countdown.is_some() && !paused { theme.accent } else { theme.subtext };
+    let day = countdown.map_or_else(clock::day_text, |c| c.text);
     let bold = TextStyle { size: IDLE_TEXT, weight: 600, color: theme.text, ..TextStyle::default() };
     let soft = TextStyle { size: IDLE_TEXT, color: soft_color, ..TextStyle::default() };
     let mark = match &dot {
@@ -296,7 +297,7 @@ impl App {
                         popup::draw(p, full, k);
                     }
                 }
-                SizeClass::Collapsed | SizeClass::Music if live.is_some() => {
+                SizeClass::Collapsed | SizeClass::Playing | SizeClass::Music if live.is_some() => {
                     if let Some(l) = &live {
                         let r = RectF { x: full.x + LIVE_PAD, y: (full.h - LIVE_ART) / 2.0, w: LIVE_ART, h: LIVE_ART };
                         match &l.art {
@@ -315,7 +316,7 @@ impl App {
                 }
                 // A popup on its way out has nothing left to show.
                 SizeClass::Level | SizeClass::Popup => {}
-                SizeClass::Collapsed | SizeClass::Music => {
+                SizeClass::Collapsed | SizeClass::Playing | SizeClass::Music => {
                     let indicators: Vec<_> = panels.iter().filter_map(|p| p.strip_indicator()).collect();
                     let widths: Vec<f32> = indicators.iter().map(|i| indicator_width(p, i, 16.0).max(16.0)).collect();
                     let mut x = full.x + full.w - 14.0 - widths.iter().sum::<f32>();
@@ -426,7 +427,7 @@ impl App {
     pub(super) fn shows_clock(&self) -> bool {
         let live = self.panels.iter().any(|p| p.live().is_some());
         self.size == SizeClass::Idle
-            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
+            || (matches!(self.size, SizeClass::Collapsed | SizeClass::Playing | SizeClass::Music) && live && live_middle(self.size, self.cfg.current.music.clock) == LiveMiddle::Clock)
     }
 
     /// Use the panel rate again as soon as the tab marker settles.
@@ -444,7 +445,7 @@ impl App {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_TICK);
             }
             if self.shows_clock() {
-                let counting = self.panels.iter().any(|p| p.countdown().is_some());
+                let counting = self.panels.iter().any(|p| p.countdown().is_some_and(|c| !c.paused));
                 SetTimer(Some(self.hwnd()), TIMER_IDLE, if counting { COUNTDOWN_MS } else { clock::delay_now() }, None);
             } else {
                 let _ = KillTimer(Some(self.hwnd()), TIMER_IDLE);
@@ -455,13 +456,11 @@ impl App {
     /// Equaliser bars on the closed pill while something plays.
     pub(super) fn update_bars(&mut self) {
         let live = self.panels.iter().find_map(|p| p.live());
-        let show = matches!(self.size, SizeClass::Collapsed | SizeClass::Music) && !self.paused && self.presence != Presence::Hidden;
+        let show = matches!(self.size, SizeClass::Collapsed | SizeClass::Playing | SizeClass::Music) && !self.paused && self.presence != Presence::Hidden;
         let place = match (show, live) {
             (true, Some(l)) => {
-                let (w, h) = island_size_dip(&self.cfg.current.island, self.size);
-                let sh = crate::layout::shoulder_dip(&self.cfg.current.island, self.size);
-                let s = self.monitor.scale;
-                Some(((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * s, (h - LIVE_BARS_H) / 2.0 * s, LIVE_BARS_H * s, s, l.color))
+                let (x, y, h, s) = bars_spot(&self.cfg.current.island, self.size, self.monitor.scale);
+                Some((x, y, h, s, l.color))
             }
             _ => None,
         };
@@ -469,4 +468,11 @@ impl App {
             log::debug(&format!("bars failed: {e}"));
         }
     }
+}
+
+/// Where the equaliser bars sit in the closed island: x, y, height, scale.
+pub(super) fn bars_spot(island: &crate::config::IslandCfg, size: SizeClass, scale: f32) -> (f32, f32, f32, f32) {
+    let (w, h) = island_size_dip(island, size);
+    let sh = crate::layout::shoulder_dip(island, size);
+    ((w - sh - LIVE_PAD - 4.0 - LIVE_BARS_W) * scale, (h - LIVE_BARS_H) / 2.0 * scale, LIVE_BARS_H * scale, scale)
 }

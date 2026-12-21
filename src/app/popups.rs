@@ -15,6 +15,14 @@ use crate::window::overlay;
 const OSD_AWAY_MS: u64 = 2500;
 
 impl App {
+    /// Queues popups panels asked for outside an event (startup, new panel).
+    pub(super) fn take_panel_popups(&mut self) {
+        let popups: Vec<PopupKind> = self.panels.iter_mut().flat_map(|p| p.take_popups()).collect();
+        for k in popups {
+            self.push_popup(k);
+        }
+    }
+
     /// Queues a popup and shows it unless the island is open, hidden or paused.
     pub(super) fn push_popup(&mut self, k: PopupKind) {
         if self.paused || self.presence == Presence::Hidden || self.size == SizeClass::Expanded {

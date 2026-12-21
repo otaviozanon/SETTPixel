@@ -74,6 +74,7 @@ pub enum WidgetAction {
     StartPomodoro,
     PauseOrGoOn,
     Stop,
+    AddMinute,
 }
 
 #[derive(Default)]
@@ -236,13 +237,19 @@ impl WidgetsPanel {
 
     /// Starts the panel with the timer, Pomodoro phase and custom wheel picks
     /// saved by a past run.
-    pub fn resume(tx: EventSender) -> Self {
+    pub fn resume(tx: EventSender, widgets: &crate::config::WidgetsCfg) -> Self {
         let mut panel = Self::new();
         panel.persist = true;
+        let mut expired = false;
         if let Some(saved) = store::load(now_ms(), store::unix_ms()) {
+            expired = saved.expired;
             if let Some(timer) = saved.timer {
                 if matches!(timer.state, State::Running { .. }) {
                     timer::wait(timer, tx);
+                }
+                if expired {
+                    panel.popups.push(PopupKind::Timer { seconds: timer.seconds });
+                    crate::sound::play_timer(widgets.timer_volume, &widgets.timer_sound);
                 }
                 panel.timer = timer;
                 panel.pomodoro = saved.pomodoro;
@@ -257,6 +264,9 @@ impl WidgetsPanel {
                 panel.second_anim = s as f32;
                 panel.second_target = s as f32;
             }
+        }
+        if expired {
+            store::save(&panel.timer, panel.pomodoro, panel.minute_pick, panel.second_pick);
         }
         panel
     }

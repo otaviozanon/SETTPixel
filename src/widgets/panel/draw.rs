@@ -112,8 +112,13 @@ impl WidgetsPanel {
         let y = inner.y + inner.h - TIMER_BUTTON;
         let b = |x: f32| RectF { x: x - TIMER_BUTTON / 2.0, y, w: TIMER_BUTTON, h: TIMER_BUTTON };
         if done {
-            button(p, b(cx), WidgetAction::Stop, hits);
-            p.icon(GLYPH_DONE, b(cx), 13.0, theme.text);
+            let add = RectF { x: cx - 49.0, y: y + 2.0, w: 58.0, h: 28.0 };
+            button(p, add, WidgetAction::AddMinute, hits);
+            let st = TextStyle { size: 10.5, weight: 600, color: theme.text, align: Align::Center, ..TextStyle::default() };
+            p.text(tr("+1 min"), add, &st);
+            let check = b(cx + 33.0);
+            button(p, check, WidgetAction::Stop, hits);
+            p.icon(GLYPH_DONE, check, 13.0, theme.text);
         } else {
             let running = matches!(self.timer.state, State::Running { .. });
             button(p, b(cx - BUTTON_SPREAD), WidgetAction::PauseOrGoOn, hits);

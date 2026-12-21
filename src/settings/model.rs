@@ -199,6 +199,8 @@ pub fn pages() -> Vec<Page> {
                     k!("Wider while music plays, with the title and artist beside the cover"),
                     toggle("island", "music_title", |c| c.island.music_title),
                 ),
+                row(k!("Playing width"), k!("Width of the closed island while music plays"), slider("island", "music_w", 140.0, 320.0, 2.0, "", |c| c.island.music_w)),
+                row(k!("Playing height"), k!("Height of the closed island while music plays"), slider("island", "music_h", 26.0, 44.0, 1.0, "", |c| c.island.music_h)),
                 heading(k!("Language & region")),
                 row(k!("Language"), k!("Of the words in the island, the dock and Settings"), Control::Language),
             ],
@@ -484,7 +486,7 @@ mod tests {
 
     #[test]
     fn rows_are_grouped_into_cards() {
-        assert_eq!(cards_of("General"), [0..4, 4..7, 7..14, 14..16]);
+        assert_eq!(cards_of("General"), [0..4, 4..7, 7..16, 16..18]);
         // Each heading heads its own card, even above a block control.
         assert_eq!(cards_of("Appearance"), [0..5, 5..14]);
         assert_eq!(cards_of("Behaviour"), [0..4]);

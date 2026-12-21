@@ -33,6 +33,8 @@ pub(super) struct Restored {
     pub pomodoro: Option<PomodoroPhase>,
     pub minute_pick: Option<u32>,
     pub second_pick: Option<u32>,
+    /// A running timer whose deadline passed while the app was closed.
+    pub expired: bool,
 }
 
 /// The default wheels offered on a fresh install: 5 minutes, 0 seconds.
@@ -95,15 +97,16 @@ fn encode(timer: &Timer, pomodoro: Option<PomodoroPhase>, minute_pick: u32, seco
 /// Timer and wheel picks from saved JSON, adjusted for time that passed.
 fn decode(text: &str, now_ms: u64, unix_ms: u64) -> Option<Restored> {
     let saved: Saved = serde_json::from_str(text).ok()?;
-    let timer = match saved.state.as_str() {
-        "idle" => None,
+    let (timer, expired) = match saved.state.as_str() {
+        "idle" => (None, false),
         "running" => {
             let left = saved.deadline_ms.saturating_sub(unix_ms);
-            let state = if left == 0 { State::Done } else { State::Running { end: now_ms.saturating_add(left) } };
-            Some(Timer { state, seconds: saved.seconds.max(1), run: 0 })
+            let expired = left == 0;
+            let state = if expired { State::Done } else { State::Running { end: now_ms.saturating_add(left) } };
+            (Some(Timer { state, seconds: saved.seconds.max(1), run: 0 }), expired)
         }
-        "paused" if saved.left_ms > 0 => Some(Timer { state: State::Paused { left: saved.left_ms }, seconds: saved.seconds.max(1), run: 0 }),
-        "paused" | "done" => Some(Timer { state: State::Done, seconds: saved.seconds.max(1), run: 0 }),
+        "paused" if saved.left_ms > 0 => (Some(Timer { state: State::Paused { left: saved.left_ms }, seconds: saved.seconds.max(1), run: 0 }), false),
+        "paused" | "done" => (Some(Timer { state: State::Done, seconds: saved.seconds.max(1), run: 0 }), false),
         _ => return None,
     };
     let pomodoro = saved.pomodoro.as_deref().and_then(phase_of).filter(|_| timer.is_some());
@@ -112,6 +115,7 @@ fn decode(text: &str, now_ms: u64, unix_ms: u64) -> Option<Restored> {
         pomodoro,
         minute_pick: saved.minute_pick.filter(|m| *m < WHEEL_ROWS),
         second_pick: saved.second_pick.filter(|s| *s < WHEEL_ROWS),
+        expired,
     })
 }
 
@@ -155,6 +159,7 @@ mod tests {
         assert_eq!(timer.seconds, 90);
         assert_eq!(timer.state, State::Running { end: 5_000 + 86_000 });
         assert_eq!(timer.left(5_000), Some(86_000));
+        assert!(!back.expired);
         assert_eq!(back.pomodoro, Some(PomodoroPhase::Break));
     }
 
@@ -164,6 +169,7 @@ mod tests {
         let text = encode(&t, None, 5, 0, 1_000, 50_000).unwrap();
         let back = decode(&text, 0, 80_000).unwrap();
         assert_eq!(back.timer.unwrap().state, State::Done);
+        assert!(back.expired);
         assert_eq!(back.pomodoro, None);
     }
 
@@ -173,6 +179,7 @@ mod tests {
         let text = encode(&paused, Some(PomodoroPhase::Focus), 5, 0, 1_000, 50_000).unwrap();
         let back = decode(&text, 0, 90_000).unwrap();
         assert_eq!(back.timer.unwrap().state, State::Paused { left: 42_000 });
+        assert!(!back.expired);
         assert_eq!(back.pomodoro, Some(PomodoroPhase::Focus));
         assert!(encode(&Timer::default(), None, 5, 0, 0, 0).is_none());
         assert!(decode("not json", 0, 0).is_none());
