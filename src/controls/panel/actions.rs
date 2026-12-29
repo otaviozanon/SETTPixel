@@ -130,6 +130,8 @@ impl Panel for ControlsPanel {
         self.last_send = None;
         self.outputs_open = false;
         self.apps_open = false;
+        self.apps_scroll = 0.0;
+        self.over_apps = false;
         self.detail = None;
         self.pending = None;
     }
@@ -169,6 +171,9 @@ impl Panel for ControlsPanel {
             }
             CtlAction::ShowApps => {
                 self.apps_open = !self.apps_open;
+                if !self.apps_open {
+                    self.apps_scroll = 0.0;
+                }
                 self.outputs_open = false;
                 true
             }
@@ -229,9 +234,23 @@ impl Panel for ControlsPanel {
         }
     }
 
+    fn on_hover(&mut self, x: f32, y: f32) {
+        self.over_apps = self.apps_open && self.apps_list.contains(x, y);
+    }
+
+    fn set_scroll(&mut self, offset: f32) {
+        if self.apps_open {
+            self.apps_scroll = offset.max(0.0);
+        }
+    }
+
     fn on_wheel(&mut self, delta: i32) -> bool {
         if self.detail.is_some() {
             self.detail_scroll = (self.detail_scroll - delta as f32 / 120.0 * WHEEL_STEP).max(0.0);
+            return true;
+        }
+        if self.apps_open && self.over_apps {
+            self.apps_scroll = (self.apps_scroll - delta as f32 / 120.0 * WHEEL_STEP).max(0.0);
             return true;
         }
         let n = self.state.as_ref().map_or(1, |st| pages(tiles(st).len()));

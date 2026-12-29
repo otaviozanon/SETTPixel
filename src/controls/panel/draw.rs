@@ -280,7 +280,7 @@ impl ControlsPanel {
     }
 
     /// Each app playing sound, with its own level (in place of the cards).
-    pub(super) fn draw_apps(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
+    pub(super) fn draw_apps(&mut self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {
         let theme = p.theme.clone();
         card(p, r);
         let head = RectF { x: r.x + 8.0, y: r.y + 6.0, w: r.w - 16.0, h: 26.0 };
@@ -289,21 +289,35 @@ impl ControlsPanel {
         p.text(tr("Volume per app"), RectF { x: head.x + 28.0, w: head.w - 28.0, ..head }, &t);
         hits.push(HitRegion { rect: head, action: Action::Ctl(CtlAction::ShowApps), drag: false });
         let body = RectF { x: r.x + 14.0, y: head.y + head.h + 4.0, w: r.w - 28.0, h: r.h - head.h - 14.0 };
+        self.apps_list = body;
         if st.apps.is_empty() {
+            self.apps_scroll = 0.0;
             let t = TextStyle { size: 11.5, color: theme.subtext, ..TextStyle::default() };
             return p.text(tr("No app is playing sound"), RectF { h: ROW_H, ..body }, &t);
         }
+        let total = st.apps.len() as f32 * APP_ROW_H;
+        self.apps_scroll = self.apps_scroll.clamp(0.0, (total - body.h).max(0.0));
+        crate::ui::scroll::report(body, self.apps_scroll, total, false);
+        // Leave room at the right for the scrollbar and the slider knob.
+        let w = body.w - 18.0;
         let name = TextStyle { size: 11.5, color: theme.text, ..TextStyle::default() };
-        let mut y = body.y;
+        let pct = TextStyle { size: 11.0, color: theme.subtext, align: Align::Right, mono: true, ..TextStyle::default() };
+        let first_hit = hits.len();
+        p.push_clip(body);
+        let mut y = body.y - self.apps_scroll;
         for (i, a) in st.apps.iter().enumerate() {
-            if y + APP_ROW_H > body.y + body.h {
-                break;
+            if y + APP_ROW_H > body.y && y < body.y + body.h {
+                p.text(&a.name, RectF { x: body.x, y, w: w - 38.0, h: 16.0 }, &name);
+                p.text(&percent(a.level), RectF { x: body.x + w - 38.0, y, w: 38.0, h: 16.0 }, &pct);
+                let bar = RectF { x: body.x, y: y + 17.0, w, h: 16.0 };
+                draw_slider(p, bar, a.level, !a.muted, Slider::App(i), true, hits);
             }
-            p.text(&a.name, RectF { x: body.x, y, w: body.w, h: 16.0 }, &name);
-            let bar = RectF { x: body.x, y: y + 17.0, w: body.w, h: 16.0 };
-            draw_slider(p, bar, a.level, !a.muted, Slider::App(i), true, hits);
             y += APP_ROW_H;
         }
+        p.pop_clip();
+        // Rows scrolled out of view must not take clicks.
+        let tail: Vec<HitRegion> = hits.split_off(first_hit);
+        hits.extend(tail.into_iter().filter(|h| h.rect.y + h.rect.h > body.y && h.rect.y < body.y + body.h));
     }
 
     pub(super) fn draw_footer(&self, p: &mut Painter, r: RectF, st: &ControlsState, hits: &mut Vec<HitRegion>) {

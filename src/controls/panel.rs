@@ -328,6 +328,11 @@ pub struct ControlsPanel {
     last_send: Option<u64>,
     outputs_open: bool,
     apps_open: bool,
+    /// How far the apps list is scrolled, its visible area, and whether the
+    /// pointer is over it.
+    apps_scroll: f32,
+    apps_list: RectF,
+    over_apps: bool,
     page: usize,
     detail: Option<DetailKind>,
     detail_scroll: f32,
@@ -345,6 +350,9 @@ impl ControlsPanel {
             last_send: None,
             outputs_open: false,
             apps_open: false,
+            apps_scroll: 0.0,
+            apps_list: RectF::default(),
+            over_apps: false,
             page: 0,
             detail: None,
             detail_scroll: 0.0,

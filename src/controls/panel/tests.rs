@@ -273,6 +273,26 @@ fn the_screen_chip_shows_only_with_two_screens_and_switches_them() {
 }
 
 #[test]
+fn the_apps_list_scrolls_only_when_the_pointer_is_over_it() {
+    let mut c = ControlsPanel::new();
+    c.apps_open = true;
+    c.apps_list = RectF { x: 10.0, y: 20.0, w: 100.0, h: 80.0 };
+    c.on_hover(50.0, 50.0);
+    assert!(c.on_wheel(-120));
+    assert_eq!(c.apps_scroll, WHEEL_STEP);
+    c.set_scroll(12.0);
+    assert_eq!(c.apps_scroll, 12.0);
+    // Outside the list the wheel stays with the tiles.
+    c.on_hover(300.0, 50.0);
+    assert!(!c.on_wheel(-120));
+    assert_eq!(c.apps_scroll, 12.0);
+    // A closed list ignores the scrollbar.
+    c.apps_open = false;
+    c.set_scroll(50.0);
+    assert_eq!(c.apps_scroll, 12.0);
+}
+
+#[test]
 fn an_app_slider_being_dragged_keeps_its_place() {
     let app = |level| crate::controls::audio::AppVolume { key: "k".into(), name: "App".into(), level, muted: false };
     let incoming = ControlsState { apps: vec![app(0.1)], ..state() };
